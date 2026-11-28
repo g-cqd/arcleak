@@ -39,7 +39,7 @@ let package = Package(
         .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "7aca98cb8cccc833cbfd19f0fee50d29c69df163"),
         .package(
             url: "https://github.com/g-cqd/analyzerkit.git",
-            revision: "b570f6a9dc8f1ebb15dee561ffa6b1bcd0f67d08"
+            revision: "42d348d3bed0b4c5e67680697a896d1b07c6c9fb"
         ),
     ],
     targets: [
