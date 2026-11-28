@@ -2,6 +2,7 @@
     import Foundation
     public import IndexStoreSupport
     import ProjectModel
+    import Synchronization
     import SwiftParser
 
     /// Index-store-backed ``IndexReading``: resolves types declared *outside* the
@@ -13,14 +14,13 @@
     /// `isReferenceType: false`.
     ///
     /// `@unchecked Sendable`: the underlying reader is documented thread-safe for
-    /// reads, and the resolution memo is guarded by an `NSLock` (no GCD). Results
+    /// reads, and the resolution memo is guarded by a `Mutex` (no GCD). Results
     /// are memoized by name — the concurrent per-file phase and the single-thread
     /// corpus phase both call in.
     public final class IndexStoreTypeResolver: IndexReading, @unchecked Sendable {
         private let reader: IndexStoreReader
         private let defines: Set<String>
-        private let memoLock = NSLock()
-        private var memo: [String: ExternalTypeFacts?] = [:]
+        private let memo = Mutex<[String: ExternalTypeFacts?]>([:])
         /// Source files larger than this are not parsed for external edges.
         private static let sourceByteCap = 10 * 1024 * 1024
 
@@ -54,18 +54,10 @@
         public var coverage: IndexCoverage { reader.session.coverage }
 
         public func externalTypeFacts(name: String) -> ExternalTypeFacts? {
-            memoLock.lock()
-            if let cached = memo[name] {
-                memoLock.unlock()
-                return cached
-            }
-            memoLock.unlock()
-
+            if let cached = memo.withLock({ $0[name] }) { return cached }
+            // Resolved outside the lock, as before: two threads asking for one name may both resolve it, alike.
             let resolved = resolve(name: name)
-
-            memoLock.lock()
-            memo[name] = resolved
-            memoLock.unlock()
+            memo.withLock { $0[name] = resolved }
             return resolved
         }
 
