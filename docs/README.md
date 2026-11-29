@@ -9,5 +9,7 @@ arcleak finds retain cycles, anchor leaks and premature releases in Swift source
 - [Command line and reports](reports.md): options, the JSON report, stability.
 - [Cross-module types](index-store.md): resolving classes from other modules with the index (macOS).
 - [Grouping findings by similarity](embeddings.md): the experimental ranking (macOS).
+- [Obligations](obligations.md): `arcleak obligations`, handles closed on every path out, and two extra checks (formerly
+  fcheck).
 
 How arcleak is built and released is in [`development/`](../development/).

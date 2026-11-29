@@ -32,7 +32,7 @@ struct ArcLeakCommand: AsyncParsableCommand {
         commandName: ToolInfo.name,
         abstract: "Static ARC analysis for Swift: retain cycles, anchor leaks, premature releases.",
         version: ToolInfo.version,
-        subcommands: [Analyze.self, Rules.self, Lsp.self],
+        subcommands: [Analyze.self, Rules.self, Obligations.self, Lsp.self],
         defaultSubcommand: Analyze.self
     )
 }

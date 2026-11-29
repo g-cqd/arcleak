@@ -39,7 +39,7 @@ let package = Package(
         .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "7aca98cb8cccc833cbfd19f0fee50d29c69df163"),
         .package(
             url: "https://github.com/g-cqd/analyzerkit.git",
-            revision: "42d348d3bed0b4c5e67680697a896d1b07c6c9fb"
+            revision: "f0eeda71d86741ef13164a559fe9c7e3b8cac3a1"
         ),
     ],
     targets: [
@@ -73,11 +73,33 @@ let package = Package(
             name: "arcleak",
             dependencies: [
                 "ArcLeakCore",
+                "ObligationCore",
                 .product(name: "AnalyzerCLI", package: "analyzerkit"),
+                .product(name: "AnalyzerConfiguration", package: "analyzerkit"),
+                .product(name: "CorpusScan", package: "analyzerkit"),
+                .product(name: "ProjectModel", package: "analyzerkit"),
+                .product(name: "ReportSupport", package: "analyzerkit"),
                 .product(name: "SemanticEmbedding", package: "analyzerkit"),
                 .product(name: "SourceCorpus", package: "analyzerkit"),
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
                 .product(name: "SystemPackage", package: "swift-system"),
+            ],
+            swiftSettings: strictSwiftSettings
+        ),
+        // The obligation checks (`arcleak obligations`), formerly the fcheck tool.
+        .target(
+            name: "ObligationCore",
+            dependencies: [
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "AemiJSON", package: "AemiJSON"),
+                .product(name: "ProjectModel", package: "analyzerkit"),
+                .product(name: "AnalyzerConfiguration", package: "analyzerkit"),
+                .product(name: "SourceCorpus", package: "analyzerkit"),
+                .product(name: "Suppression", package: "analyzerkit"),
+                .product(name: "CorpusScan", package: "analyzerkit"),
+                .product(name: "ReportSupport", package: "analyzerkit"),
+                .product(name: "ControlFlow", package: "analyzerkit"),
             ],
             swiftSettings: strictSwiftSettings
         ),
@@ -113,6 +135,19 @@ let package = Package(
             ],
             exclude: ["Goldens"],
             resources: [.copy("Fixtures")],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "ObligationCoreTests",
+            dependencies: [
+                "ObligationCore",
+                "ArcLeakCore",
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "AnalyzerConfiguration", package: "analyzerkit"),
+                .product(name: "ProjectModel", package: "analyzerkit"),
+                .product(name: "SourceCorpus", package: "analyzerkit"),
+            ],
+            exclude: ["Goldens"],
             swiftSettings: strictSwiftSettings
         ),
     ],
