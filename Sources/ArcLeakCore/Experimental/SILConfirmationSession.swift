@@ -13,7 +13,9 @@
     /// so a hung compiler is bounded and killed — no GCD (the repo policy gate).
     public actor SILConfirmationSession {
         private let timeout: Duration
-        private var cache: [String: SILGenOutput] = [:]
+        /// The compile of each file, started once: a second caller arriving while the first awaits (the actor is
+        /// reentrant across `await`) joins the same task rather than compiling again.
+        private var cache: [String: Task<SILGenOutput, Never>] = [:]
 
         public init(timeout: Duration = SILConfirmation.defaultTimeout) {
             self.timeout = timeout
@@ -29,10 +31,11 @@
         }
 
         private func silGen(file: String) async -> SILGenOutput {
-            if let cached = cache[file] { return cached }
-            let result = await Self.runSILGen(file: file, timeout: timeout)
-            cache[file] = result
-            return result
+            if let running = cache[file] { return await running.value }
+            let timeout = timeout
+            let task = Task { await Self.runSILGen(file: file, timeout: timeout) }
+            cache[file] = task
+            return await task.value
         }
 
         /// SILGen result: the dump on success, a reason string on failure.

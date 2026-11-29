@@ -129,4 +129,51 @@ import Testing
         let lines = findings.map(\.line).sorted()
         #expect(lines == [1, 2, 3, 4, 5, 6, 7, 8, 9])
     }
+
+    /// Seen on analyzerkit's diff parser: a `bytes` local of one method was taken for a member, and another method's
+    /// decode of its own `bytes` reported with the first one's cut.
+    @Test func `another method's local of the same name is not followed`() {
+        #expect(
+            cuts(
+                """
+                enum Parser {
+                    static func path(_ field: ArraySlice<UInt8>) -> String {
+                        var bytes = field
+                        bytes = bytes.prefix(4)
+                        return ""
+                    }
+                    static func quoted(_ field: ArraySlice<UInt8>) -> String {
+                        var bytes: [UInt8] = []
+                        for byte in field { bytes.append(byte) }
+                        return String(decoding: bytes, as: UTF8.self)
+                    }
+                }
+                """
+            ).isEmpty
+        )
+    }
+
+    @Test func `a cut at an index a scan for an ASCII byte found is not reported`() {
+        #expect(
+            cuts(
+                """
+                func head(_ field: ArraySlice<UInt8>) -> String? {
+                    guard let space = field.indices.first(where: { field[$0] == UInt8(ascii: " ") }) else { return nil }
+                    return String(decoding: field[..<space], as: UTF8.self)
+                }
+                """
+            ).isEmpty
+        )
+        // A scan for any other test still leaves the cut reported.
+        #expect(
+            !cuts(
+                """
+                func head(_ field: [UInt8], _ n: Int) -> String {
+                    let end = field.indices.first(where: { $0 >= n }) ?? field.endIndex
+                    return String(decoding: field.prefix(end), as: UTF8.self)
+                }
+                """
+            ).isEmpty
+        )
+    }
 }

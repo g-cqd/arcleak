@@ -199,3 +199,26 @@ final class CalledNames: SyntaxVisitor {
         return .visitChildren
     }
 }
+
+/// The names a body declares with `let`, `var`, `guard let`, `if let` or a `for` pattern.
+final class LocalNames: SyntaxVisitor {
+    private(set) var names: Set<String> = []
+
+    init() { super.init(viewMode: .sourceAccurate) }
+
+    static func declared(in body: some SyntaxProtocol) -> Set<String> {
+        let finder = LocalNames()
+        finder.walk(body)
+        return finder.names
+    }
+
+    override func visit(_ node: IdentifierPatternSyntax) -> SyntaxVisitorContinueKind {
+        names.insert(node.identifier.text)
+        return .visitChildren
+    }
+
+    override func visit(_ node: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
+        if let name = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text { names.insert(name) }
+        return .visitChildren
+    }
+}

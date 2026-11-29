@@ -184,11 +184,12 @@ struct DecodeCutRule {
             }
             for definition in members[name] ?? [] {
                 let inner = Self.table(AssignmentFinder.assignments(in: definition.statements))
+                // The method that assigns the member is where its cut's delimiters were found.
                 if let found = cut(
                     in: definition.expression,
                     locals: inner,
                     members: members,
-                    boundaries: boundaries,
+                    boundaries: Boundaries.of(definition.statements),
                     unit: unit,
                     hops: hops + 1
                 ) {
@@ -353,8 +354,16 @@ private final class BoundaryFinder: SyntaxVisitor {
         CallFinder.calls(in: expression).contains { fillCalls.contains($0.last) }
     }
 
-    /// Whether `expression` is, or calls, a search for a position.
+    /// Whether `expression` is, or calls, a search for a position: `firstIndex`, `range` and the like, or
+    /// `indices.first(where:)` / `indices.last(where:)` testing for an ASCII byte (`UInt8(ascii: " ")`).
     private static func scans(_ expression: ExprSyntax) -> Bool {
-        CallFinder.calls(in: expression).contains { scans.contains($0.last) }
+        CallFinder.calls(in: expression).contains { call in
+            if scans.contains(call.last) { return true }
+            guard ["first", "last"].contains(call.last),
+                let access = call.node.calledExpression.as(MemberAccessExprSyntax.self),
+                access.base?.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "indices"
+            else { return false }
+            return call.node.description.contains("UInt8(ascii:")
+        }
     }
 }

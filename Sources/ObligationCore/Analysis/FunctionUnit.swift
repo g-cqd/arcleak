@@ -177,7 +177,10 @@ final class UnitCollector: SyntaxVisitor {
             )
         )
         guard let owner else { return }
-        for (member, expression) in AssignmentFinder.assignments(in: statements) {
+        // A name the method declares (a `let`, a `var`, a parameter) is its own, not a member of the type: another
+        // method's value of the same name is not followed into this one.
+        let own = LocalNames.declared(in: statements).union(parameters.map(\.name))
+        for (member, expression) in AssignmentFinder.assignments(in: statements) where !own.contains(member) {
             definitions.add(.init(expression: expression, statements: statements), member: member, in: owner)
         }
     }
