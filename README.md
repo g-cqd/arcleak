@@ -50,7 +50,8 @@ It also runs as a SwiftPM build-tool plugin, as a GitHub Action, and as an LSP s
 
 ## Learn more
 
-- [User guide](docs/README.md): getting started, rules, configuration, CI, reports.
+- [User guide](docs/README.md): getting started, [recipes](docs/recipes.md), [options](docs/options.md), rules,
+  configuration, CI, reports.
 
 arcleak is one of a family of analyzers with the same options and reports:
 [deadwood](https://github.com/g-cqd/deadwood) (unused code), [dolly](https://github.com/g-cqd/dolly) (duplicated code),

@@ -3,6 +3,13 @@
     "parallel": false
   },
   "quality": {
+    "analyzers": [
+      "deadwood",
+      "dolly",
+      "arcleak",
+      "arcleak-obligations",
+      "fcheck"
+    ],
     "paths": [
       "Sources"
     ],
@@ -60,11 +67,23 @@
         ".github/workflows/**"
       ],
       "benchmark": {}
+    },
+    {
+      "id": "doc-options",
+      "run": "swift build --product arcleak && .ci/swift-ci options \"$(swift build --show-bin-path)/arcleak\" README.md docs",
+      "after": "linux-debug",
+      "title": "Documentation · Options"
     }
   ],
   "localChecks": [
     "quality",
     "debug",
     "self-analysis"
-  ]
+  ],
+  "licenses": {
+    "enabled": true,
+    "overrides": {
+      "swift-lmdb": "OLDAP-2.8"
+    }
+  }
 }

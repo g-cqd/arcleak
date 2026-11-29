@@ -4,13 +4,19 @@
 
 ## Offline Execution and Zero Network Access
 
-- **100% offline:** `arcleak` makes **zero network connections** at runtime. It imports no networking frameworks and does not contact external APIs, license servers, or update endpoints.
+- **No network access of its own:** `arcleak` makes **no network connections** itself. It imports no networking frameworks and does not contact external APIs, license servers, or update endpoints.
 - **No telemetry or analytics:** `arcleak` does not collect, store, or transmit usage telemetry, crash reports, source code snippets, or personal data.
 - **No accounts or tracking:** `arcleak` requires no account, API key, or external service.
 
 ## Data Processed Locally
 
 `arcleak` reads local source files, compiler index stores, and configuration/baseline files within the paths explicitly passed on the command line, and writes any requested reports or local caches solely to paths on the local filesystem controlled by the user or CI runner.
+
+## Options that start other software
+
+- `--index-store-build` runs `swift build` or `xcodebuild` on the project to produce an index store: your build, with whatever it does (dependency resolution, plugins), runs as it would without arcleak.
+- `--experimental-sil-confirm` runs the Swift compiler (`swiftc -emit-silgen`) on files with findings; nothing leaves the machine.
+- `--experimental-embeddings` uses Apple's `NLContextualEmbedding` unless `--embedding-bundle` names a local model. That model is managed by the operating system, which may download it on first use; arcleak sends it nothing but the text of local findings, on the machine.
 
 ## GDPR and Enterprise Compliance
 

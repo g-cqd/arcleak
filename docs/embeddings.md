@@ -1,6 +1,6 @@
 # Grouping findings by similarity (experimental)
 
-`--experimental-embedding-rank` (macOS) groups findings of similar shape in the report. It embeds each flagged line and clusters
+`--experimental-embeddings rank` (macOS) groups findings of similar shape in the report. It embeds each flagged line and clusters
 by cosine similarity. It only orders the report: it never changes which findings appear, their severity, or the exit code.
 
 By default it uses Apple's on-device `NLContextualEmbedding`, with a deterministic n-gram fallback when the system asset is
@@ -8,7 +8,7 @@ missing. That model reads English prose, so it reads source lines poorly and ove
 tighter and runs several times faster:
 
 ```sh
-arcleak analyze Sources --experimental-embedding-rank --embedding-bundle /path/to/Models/MiniLM
+arcleak analyze Sources --experimental-embeddings rank --embedding-bundle /path/to/Models/MiniLM
 export ARCLEAK_EMBEDDING_BUNDLE=/path/to/Models/MiniLM   # the same, without the flag
 ```
 
@@ -29,3 +29,9 @@ arcleak: experimental embedding-rank grouped 12 finding(s) by flagged-site simil
 ```
 
 A bundle that fails to load is reported and ignored. On Linux the flag is accepted and ranking is skipped with a note.
+
+`--experimental-embeddings confidence` is accepted, as by the other analyzers, and has no effect in arcleak (it says so on
+stderr). The old spelling `--experimental-embedding-rank` still works and prints a deprecation note.
+
+**Privacy.** Ranking runs on the machine. The default provider is Apple's `NLContextualEmbedding`, whose model the system
+downloads and manages; arcleak itself makes no network request and sends no source anywhere.

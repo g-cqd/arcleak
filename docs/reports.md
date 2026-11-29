@@ -21,7 +21,9 @@ The options, exit codes and report format are shared with the other analyzers; s
 | `--fix`, `--fix-dry-run` | Apply, or preview, `[weak self]` fix-its. |
 | `--quiet`, `--verbose`, `--timings` | Say less or more on stderr; time each phase. |
 | `--index-store`, `--index-store-path`, `--index-store-build` | [Cross-module types](index-store.md). |
-| `--experimental-embedding-rank`, `--embedding-bundle` | [Grouping by similarity](embeddings.md). |
+| `--experimental-embeddings`, `--embedding-bundle` | [Grouping by similarity](embeddings.md). |
+| `--experimental-sil-confirm` | Check stored-closure captures against SILGen and drop findings it refutes (macOS; one file at a time, fails open). |
+| `--stamp FILE` | Write an empty file after a run that passed (the build-tool plugin uses it to skip unchanged inputs). |
 
 Exit `74` also covers a `--fix` result or a `--stamp` that could not be written.
 

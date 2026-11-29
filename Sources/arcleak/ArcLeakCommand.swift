@@ -296,7 +296,12 @@ struct Analyze: AsyncParsableCommand {
 
         if experimental.embeddingBundle != nil, experimental.embeddings == nil {
             standardError.write(
-                Data("arcleak: --embedding-bundle has no effect without --experimental-embedding-rank\n".utf8)
+                Data("arcleak: --embedding-bundle has no effect without --experimental-embeddings rank\n".utf8)
+            )
+        }
+        if experimental.embeddings == .confidence {
+            standardError.write(
+                Data("arcleak: --experimental-embeddings confidence has no effect: arcleak only ranks (rank)\n".utf8)
             )
         }
 
