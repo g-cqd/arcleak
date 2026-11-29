@@ -469,20 +469,20 @@ struct Analyze: AsyncParsableCommand {
     /// so CI cannot mistake it for "findings found" (exit 1).
     /// An output the run was asked to write and could not is exit 74, not a configuration error (ADR-0018).
     private func outputOrExit<T>(_ body: () throws -> T) throws -> T {
-        do {
-            return try body()
-        } catch {
-            standardError.write(Data("arcleak: \(error)\n".utf8))
-            throw ExitCode(ExitStatus.outputFailure.rawValue)
-        }
+        try orExit(.outputFailure, body)
     }
 
     private func baselineOrExit<T>(_ body: () throws -> T) throws -> T {
+        try orExit(.badConfiguration, body)
+    }
+
+    /// `body`'s value, or its error on stderr and `status`.
+    private func orExit<T>(_ status: ExitStatus, _ body: () throws -> T) throws -> T {
         do {
             return try body()
         } catch {
             standardError.write(Data("arcleak: \(error)\n".utf8))
-            throw ExitCode(ExitStatus.badConfiguration.rawValue)
+            throw ExitCode(status.rawValue)
         }
     }
 
