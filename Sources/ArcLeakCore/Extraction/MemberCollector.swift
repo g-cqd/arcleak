@@ -45,25 +45,19 @@ final class MemberCollector: SyntaxVisitor {
     }
 
     override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        push(name: node.name.text, isReference: true)
-        addInheritedTypes(node.inheritanceClause, to: node.name.text)
-        addTypeAttributes(node.attributes, to: node.name.text)
-        return .visitChildren
+        enterReferenceType(node.name.text, inheritance: node.inheritanceClause, attributes: node.attributes)
     }
 
     override func visitPost(_ node: ClassDeclSyntax) { typeStack.removeLast() }
 
     override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        push(name: node.name.text, isReference: true)
-        addInheritedTypes(node.inheritanceClause, to: node.name.text)
-        addTypeAttributes(node.attributes, to: node.name.text)
-        return .visitChildren
+        enterReferenceType(node.name.text, inheritance: node.inheritanceClause, attributes: node.attributes)
     }
 
     override func visitPost(_ node: ActorDeclSyntax) { typeStack.removeLast() }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        push(name: node.name.text, isReference: false)
+        push(name: nested(node.name.text), isReference: false)
         return .visitChildren
     }
 
@@ -75,15 +69,16 @@ final class MemberCollector: SyntaxVisitor {
     /// `isReferenceType` stays nil — requirement-level facts never prove
     /// reference-ness, so cycle rules keep skipping protocol scopes.
     override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
-        push(name: node.name.text, isReference: nil)
-        addInheritedTypes(node.inheritanceClause, to: node.name.text)
+        let name = nested(node.name.text)
+        push(name: name, isReference: nil)
+        addInheritedTypes(node.inheritanceClause, to: name)
         return .visitChildren
     }
 
     override func visitPost(_ node: ProtocolDeclSyntax) { typeStack.removeLast() }
 
     override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        push(name: node.name.text, isReference: false)
+        push(name: nested(node.name.text), isReference: false)
         return .visitChildren
     }
 
@@ -155,14 +150,35 @@ final class MemberCollector: SyntaxVisitor {
 
     private var currentTypeName: String? { typeStack.last }
 
+    /// The fully qualified name an extension extends: `Session.Storage` for `extension Session.Storage`, without
+    /// generic arguments. Extensions are at file scope, so the name is as written.
     static func extendedTypeName(_ type: TypeSyntax) -> String {
         if let identifier = type.as(IdentifierTypeSyntax.self) {
             return identifier.name.text
         }
         if let member = type.as(MemberTypeSyntax.self) {
-            return member.name.text
+            return extendedTypeName(member.baseType) + "." + member.name.text
         }
         return type.trimmedDescription
+    }
+
+    /// A class or an actor: a reference type, with its supertypes and attributes.
+    private func enterReferenceType(
+        _ simpleName: String,
+        inheritance: InheritanceClauseSyntax?,
+        attributes: AttributeListSyntax
+    ) -> SyntaxVisitorContinueKind {
+        let name = nested(simpleName)
+        push(name: name, isReference: true)
+        addInheritedTypes(inheritance, to: name)
+        addTypeAttributes(attributes, to: name)
+        return .visitChildren
+    }
+
+    /// The fully qualified name of a type declared in the current scope: `Session.Storage` for a `Storage` declared in
+    /// `Session` (or in an extension of it).
+    private func nested(_ name: String) -> String {
+        typeStack.last.map { $0 + "." + name } ?? name
     }
 
     private func push(name: String, isReference: Bool?) {

@@ -59,6 +59,8 @@ final class UnitCollector: SyntaxVisitor {
     private(set) var definitions = MemberDefinitions()
     /// Every function name the file declares.
     private(set) var declared: Set<String> = []
+    /// The stored properties the file's types declare.
+    private(set) var properties: Set<String> = []
     private var types: [String] = []
     private let converter: SourceLocationConverter
     private let path: String
@@ -70,11 +72,11 @@ final class UnitCollector: SyntaxVisitor {
     }
 
     static func collect(_ tree: SourceFileSyntax, converter: SourceLocationConverter, path: String)
-        -> (units: [FunctionUnit], definitions: MemberDefinitions, declared: Set<String>)
+        -> (units: [FunctionUnit], definitions: MemberDefinitions, declared: Set<String>, properties: Set<String>)
     {
         let collector = UnitCollector(converter: converter, path: path)
         collector.walk(tree)
-        return (collector.units, collector.definitions, collector.declared)
+        return (collector.units, collector.definitions, collector.declared, collector.properties)
     }
 
     private func push(_ name: String) { types.append(name) }
@@ -101,6 +103,18 @@ final class UnitCollector: SyntaxVisitor {
         return .visitChildren
     }
     override func visitPost(_ node: ExtensionDeclSyntax) { pop() }
+
+    /// A stored property of a type is a name a bare call can mean (a closure property: `open(url, fields)`).
+    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+        if node.parent?.is(MemberBlockItemSyntax.self) == true {
+            for binding in node.bindings {
+                if let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
+                    properties.insert(name)
+                }
+            }
+        }
+        return .visitChildren
+    }
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         let labels = node.signature.parameterClause.parameters.map { $0.firstName.text + ":" }.joined()

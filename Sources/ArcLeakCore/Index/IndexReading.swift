@@ -95,7 +95,12 @@ struct CorpusFirstIndex: IndexReading {
     static func declaredTypeNames(in corpus: some Sequence<FileFacts>) -> Set<String> {
         var names: Set<String> = []
         for file in corpus {
-            for type in file.types where type.isReferenceType != nil { names.insert(type.name) }
+            for type in file.types where type.isReferenceType != nil {
+                // Qualified (`Session.Storage`), and bare, as a property spells it: a nested type of the corpus
+                // shadows a same-named type of another module.
+                names.insert(type.name)
+                if let bare = type.name.split(separator: ".").last { names.insert(String(bare)) }
+            }
         }
         return names
     }

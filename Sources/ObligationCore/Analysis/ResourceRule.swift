@@ -42,6 +42,15 @@ struct ResourceRule {
             )
         }
 
+        /// Whether a bare call with `count` arguments, made in a method of `enclosing` (nil outside a type), can be this
+        /// function: a free function, or a method of that same type, called on `self` implicitly.
+        func acceptsBare(count: Int, enclosing: String?) -> Bool {
+            guard arity.contains(count) else { return false }
+            guard let type, !type.isEmpty else { return true }
+            guard let enclosing else { return false }
+            return TypeScope.lastComponent(type) == TypeScope.lastComponent(enclosing)
+        }
+
         /// Whether a call with `count` arguments on a base of type `base` (nil when unknown) can be this function.
         /// A type is required to match only when both are known; a free function (`type == ""`) is never a method.
         func accepts(count: Int, base: String?) -> Bool {
@@ -144,13 +153,17 @@ struct ResourceRule {
 
     let kinds: [Kind]
     let declared: Set<String>
+    /// The stored properties the file declares: a bare call of one calls the closure it holds.
+    let properties: Set<String>
     /// The types of the names in the function being analysed.
     private var scope = TypeScope()
     let severity: Severity
     let negativeIsInvalid: Set<String>
 
-    init(configuration: Configuration, acquirers: Set<String>, declared: Set<String> = []) {
+    init(configuration: Configuration, acquirers: Set<String>, declared: Set<String> = [], properties: Set<String> = [])
+    {
         self.declared = declared
+        self.properties = properties
         var all = Self.defaults + configuration.resources
         var negative: Set<String> = []
         for resource in all where resource.negativeIsInvalid { negative.formUnion(resource.acquire) }
@@ -380,11 +393,25 @@ struct ResourceRule {
                 let count =
                     call.arguments.count + (call.node.trailingClosure == nil ? 0 : 1)
                     + call.node.additionalTrailingClosures.count
-                let base = scope.type(of: call.base)
-                if candidates.contains(where: { $0.accepts(count: count, base: base) }) { return index }
+                if call.base.isEmpty {
+                    // A closure or a local of that name is called, not a function.
+                    if !properties.contains(call.callee), !locals.contains(call.callee),
+                        candidates.contains(where: { $0.acceptsBare(count: count, enclosing: scope.type(of: "self")) })
+                    {
+                        return index
+                    }
+                } else {
+                    let base = scope.type(of: call.base)
+                    if candidates.contains(where: { $0.accepts(count: count, base: base) }) { return index }
+                }
             }
             guard kind.holds == .result, kind.acquire.contains(call.callee) else { continue }
-            if isLocalMethod(call) || call.arguments.count < (Self.minimumArguments[call.last] ?? 0) { continue }
+            if isLocalMethod(call)
+                || (call.base.isEmpty && (locals.contains(call.callee) || properties.contains(call.callee)))
+                || call.arguments.count < (Self.minimumArguments[call.last] ?? 0)
+            {
+                continue
+            }
             return index
         }
         return nil
@@ -425,7 +452,8 @@ struct ResourceRule {
         return expression
     }
 
-    /// A bare call to a name the file declares is that method, not the system call of the same name.
+    /// A bare call to a name the file declares is that method, not the system call of the same name; a stored property's
+    /// name (`open(url, fields)` on a `let open: (URL, HTTPFields) -> …`) is checked apart, in ``properties``.
     private func isLocalMethod(_ call: CallSite) -> Bool {
         call.base.isEmpty && declared.contains(call.callee)
     }

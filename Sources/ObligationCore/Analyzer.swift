@@ -205,10 +205,15 @@ public struct Analyzer: Sendable {
             )
         }
         let converter = SourceLocationConverter(fileName: path, tree: tree)
-        let (units, definitions, declared) = UnitCollector.collect(tree, converter: converter, path: path)
+        let (units, definitions, declared, properties) = UnitCollector.collect(tree, converter: converter, path: path)
         var result = FileResult(directives: Directive.scan(tree, converter: converter), region: region)
 
-        let leaks = ResourceRule(configuration: configuration, acquirers: acquirers, declared: declared)
+        let leaks = ResourceRule(
+            configuration: configuration,
+            acquirers: acquirers,
+            declared: declared,
+            properties: properties
+        )
         let durability = DurabilityRule(configuration: configuration)
         let decodes = DecodeCutRule(configuration: configuration)
         var returning: Set<String> = []

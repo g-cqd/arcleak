@@ -138,4 +138,24 @@ import Testing
         // `other()` throwing leaves by the throw exit, which is not a normal end: nothing to report there.
         #expect(found.isEmpty)
     }
+
+    @Test func `a wrapper that returns rename's result leaves the flush to its caller`() {
+        let source = """
+            func system_rename(_ old: UnsafePointer<CChar>, _ new: UnsafePointer<CChar>) -> CInt {
+                return rename(old, new)
+            }
+            func shim(_ old: UnsafePointer<CChar>, _ new: UnsafePointer<CChar>) -> CInt { rename(old, new) }
+            """
+        #expect(durability(source).isEmpty)
+        // Positive control: a function that renames and goes on is still checked.
+        let checked = """
+            func save(_ old: UnsafePointer<CChar>, _ new: UnsafePointer<CChar>) -> Bool {
+                let fd = open(old, O_WRONLY)
+                _ = write(fd, "x", 1)
+                close(fd)
+                return rename(old, new) == 0
+            }
+            """
+        #expect(!durability(checked).isEmpty)
+    }
 }

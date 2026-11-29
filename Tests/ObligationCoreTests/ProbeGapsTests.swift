@@ -219,4 +219,46 @@ import Testing
             """
         #expect(analyze(source, rules: [.leakOnExit], acquirers: ["takeDescriptor"]).count == 1)
     }
+
+    @Test func `a closure property named like a system call is not that call`() {
+        // supabase-swift: `open(url, headerFields)` calls a stored closure, not POSIX `open(path, flags)`.
+        let source = """
+            final class Transport {
+                let open: (URL, [String: String]) async throws -> Connection
+                init(open: @escaping (URL, [String: String]) async throws -> Connection) { self.open = open }
+                func connect(to url: URL) async throws -> Connection {
+                    let connection = try await open(url, [:])
+                    try await check(connection)
+                    return connection
+                }
+            }
+            """
+        #expect(analyze(source, rules: [.leakOnExit]).isEmpty)
+    }
+
+    @Test func `a bare call is a free function or the enclosing type's own method, not another type's`() {
+        let source = """
+            struct Core {
+                mutating func handle(_ event: Int) -> [Int] {
+                    let effects = connect(waiter: event)
+                    try? mayThrow()
+                    return []
+                }
+                func connect(waiter: Int) -> [Int] { [] }
+            }
+            """
+        // `Tests.connect#1-1` acquires; `Core.connect(waiter:)` is a different method of the same name.
+        #expect(analyze(source, rules: [.leakOnExit], acquirers: ["Tests.connect#1-1"]).isEmpty)
+        // Positive control: a free function acquirer still matches a bare call inside a type.
+        let free = """
+            struct Core {
+                func settle() throws {
+                    let fd = takeDescriptor(1)
+                    try mayThrow()
+                    close(fd)
+                }
+            }
+            """
+        #expect(analyze(free, rules: [.leakOnExit], acquirers: ["takeDescriptor#1-1"]).count == 1)
+    }
 }

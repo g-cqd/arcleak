@@ -63,6 +63,13 @@ struct OwnershipGraph {
             }
         }
 
+        // Every type the corpus declares or extends, by fully qualified name: a property's type is resolved
+        // against them as Swift resolves it, from the innermost enclosing type outward.
+        var declared: Set<String> = []
+        for file in files {
+            for type in file.types { declared.insert(type.name) }
+        }
+
         // Corpus strong edges, endpoints kept as names. Targets not resolvable
         // within the corpus are queued for index resolution.
         var namedEdges: [NamedEdge] = []
@@ -72,7 +79,10 @@ struct OwnershipGraph {
                 let isModel = type.attributeNames.contains("Model")
                 for property in type.storedProperties
                 where property.strength == .strong && (!isModel || property.hasTransientAttribute) {
-                    for target in property.referencedTypeNames where target != type.name {
+                    let targets = property.referencedTypeNames.map {
+                        Self.resolve($0, in: type.name, declared: declared)
+                    }
+                    for target in targets where target != type.name {
                         namedEdges.append(
                             NamedEdge(
                                 from: type.name,
@@ -204,4 +214,18 @@ struct OwnershipGraph {
         }
         return []
     }
+
+    /// The type `spelled` names inside `scope` (fully qualified): `Storage` in `Session` is `Session.Storage` when the
+    /// corpus has it, else `Storage` from the next scope out, as Swift resolves it. A name no scope has is kept as
+    /// spelled, for the index.
+    static func resolve(_ spelled: String, in scope: String, declared: Set<String>) -> String {
+        var prefix = scope.split(separator: ".").map(String.init)
+        while !prefix.isEmpty {
+            let candidate = (prefix + [spelled]).joined(separator: ".")
+            if declared.contains(candidate) { return candidate }
+            prefix.removeLast()
+        }
+        return spelled
+    }
+
 }

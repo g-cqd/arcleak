@@ -264,7 +264,28 @@ private final class CutScanner: SyntaxVisitor {
         if operation == nil, let first = node.arguments.first?.expression, isCountSlice(first) {
             operation = "subscript"
         }
+        // `slice[..<index]` with `index` where a scan found a delimiter: the bytes run from the slice's start to that
+        // ASCII byte, so a byte count that bounded `slice` further on (`buffer.prefix(size)`) is not where they end.
+        if operation == nil, let first = node.arguments.first?.expression, endsAtDelimiter(first) {
+            return .skipChildren
+        }
         return .visitChildren
+    }
+
+    /// `..<i`, `...i`, `0..<i` or `0...i` where `i` came from a scan for a delimiter.
+    private func endsAtDelimiter(_ expression: ExprSyntax) -> Bool {
+        if let prefix = expression.as(PrefixOperatorExprSyntax.self), ["..<", "..."].contains(prefix.operator.text) {
+            return isSearched(prefix.expression)
+        }
+        if let sequence = expression.as(SequenceExprSyntax.self) {
+            let elements = Array(sequence.elements)
+            if elements.count == 3, elements[0].as(IntegerLiteralExprSyntax.self)?.literal.text == "0",
+                let op = elements[1].as(BinaryOperatorExprSyntax.self)?.operator.text, ["..<", "..."].contains(op)
+            {
+                return isSearched(elements[2])
+            }
+        }
+        return false
     }
 
     /// Whether an expression is a range cut at a byte count: `n...`, `..<n`, `...n`, `0..<n`, or `0...n`.

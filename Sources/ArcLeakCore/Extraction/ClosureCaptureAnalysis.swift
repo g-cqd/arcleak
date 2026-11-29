@@ -138,10 +138,12 @@ private final class BodyWalker: SyntaxVisitor {
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         let name = node.baseName.text
-        if name == "self" {
+        // `T.self` names a type's metatype: the `self` there is a member of `T`, not the instance.
+        if name == "self", !isMemberAccessName(node) {
             if selfRebindingDepth == 0 { sawDirectSelf = true }
             return .skipChildren
         }
+        if name == "self" { return .skipChildren }
         if allowImplicitSelf, memberNames.contains(name), !isMemberAccessName(node) {
             memberCandidates.insert(name)
         }

@@ -29,7 +29,7 @@ on an owned child, or the `sec-*` rules. Those rest on documented behaviour, cit
 
 | id | default | detects |
 |---|---|---|
-| `stored-closure-strong-self` | error‡ | closure stored on `self` (property, `lazy` initializer, member collection) capturing `self` strongly; also one level down, on a child `self` owns through a strong stored property, class or struct (`self.toolbar.onTap = { self… }`, `.append`) |
+| `stored-closure-strong-self` | error‡ | closure stored on `self` (property, `lazy` initializer, member collection) capturing `self` strongly; also one level down, on a child `self` owns through a strong stored property, class or struct (`self.toolbar.onTap = { self… }`, `.append`) A warning, not an error, when the type sets that property to `nil` somewhere (`self.handler = nil`): the cycle is broken when that runs, which the source cannot show always does. `X.self` (a metatype) is not a capture of `self`. |
 | `combine-sink-self-cycle` | error | strong-`self` `sink` whose `AnyCancellable` is stored on `self` — including `self` captured only to feed a nested closure's `[weak self]`; also, as a warning, RxSwift `subscribe(onNext:)`/`bind`/`drive` + `.disposed(by:)` into a bag on `self`, and SwiftSignalKit `start(next:)` kept in a disposable on `self` (finite sources stay silent) |
 | `combine-assign-self-cycle` | error | `assign(to:on: self)` with the cancellable stored on `self` |
 | `timer-retains-self` | warning† | repeating `Timer`/`CADisplayLink` retaining `self` with no reachable `invalidate()` |
@@ -37,7 +37,7 @@ on an owned child, or the `sec-*` rules. Those rest on documented behaviour, cit
 | `task-nonterminating-self` | warning† | `while true`/`for await` `Task` capturing `self` strongly; also a `Task` stored on `self` whose body awaits, captures `self` strongly and is cancelled only in `deinit` (warning) |
 | `unstored-lifetime-token` | warning | lifetime token discarded — from framework APIs or same-file functions whose return type is a token |
 | `token-stored-in-local` | warning | token bound to storage that dies at scope end, or to a local captured by an escaping closure (never removed → unbounded growth) |
-| `mutual-strong-properties` | warning | cross-file ownership-graph cycle: strong stored properties whose types point at each other, reported with the retention path |
+| `mutual-strong-properties` | warning | cross-file ownership-graph cycle: strong stored properties whose types point at each other, reported with the retention path. Types are named in full (`Session.Storage`), and a property's type is resolved from the innermost enclosing type outward, as Swift does, so two nested types of one name never merge |
 | `urlsession-delegate-leak` | warning† | `URLSession(configuration:delegate: self, …)` with no reachable invalidation |
 | `dispatch-source-cycle` | error | dispatch source stored on `self` whose handler captures `self` strongly, no reachable `cancel()` |
 | `unowned-outlives-owner` | warning | `[unowned self]` in an anchor-held closure — traps if `self` deallocates first |

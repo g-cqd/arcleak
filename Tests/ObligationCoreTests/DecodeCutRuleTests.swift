@@ -176,4 +176,28 @@ import Testing
             ).isEmpty
         )
     }
+
+    @Test func `a slice ending at a found delimiter is not cut, whatever bounded what it was sliced from`() {
+        let source = """
+            func names(_ buffer: [UInt8], size: Int) -> [String] {
+                var attributes = [String]()
+                var slice = buffer.prefix(size)
+                while let index = slice.firstIndex(of: 0) {
+                    let prefix = slice[..<index]
+                    attributes.append(String(decoding: Array(prefix), as: Unicode.UTF8.self))
+                    slice = slice.dropFirst(prefix.count + 1)
+                }
+                return attributes
+            }
+            """
+        #expect(cuts(source).isEmpty)
+        // Positive control: decoding the count-bounded slice itself is a cut.
+        let cut = """
+            func head(_ buffer: [UInt8], size: Int) -> String {
+                let slice = buffer.prefix(size)
+                return String(decoding: slice, as: UTF8.self)
+            }
+            """
+        #expect(cuts(cut).count == 1)
+    }
 }

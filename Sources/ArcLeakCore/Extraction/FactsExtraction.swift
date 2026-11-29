@@ -85,6 +85,8 @@ final class FactsExtractor: SyntaxVisitor {
     private let buildConfiguration: StaticBuildConfiguration
     private let userContracts: [Configuration.UserContract]
 
+    /// The enclosing types, each by its fully qualified name (`Session.Storage`), so two nested types of one bare name
+    /// stay apart.
     private var typeStack: [String] = []
     private var methodStack: [MethodContext] = []
     private var collected: [String: CollectedFacts] = [:]
@@ -98,6 +100,7 @@ final class FactsExtractor: SyntaxVisitor {
         var apiCalls: [APICallFact] = []
         var taskSpawns: [TaskSpawnFact] = []
         var releaseSites: [ReleaseSite] = []
+        var clearedMembers: Set<String> = []
     }
 
     private struct MethodContext {
@@ -173,6 +176,7 @@ final class FactsExtractor: SyntaxVisitor {
                 properties: collectedFacts.storedProperties
             )
             type.taskSpawns = collectedFacts.taskSpawns
+            type.clearedMembers = collectedFacts.clearedMembers
             type.releaseSites = collectedFacts.releaseSites
             facts.types.append(type)
         }
@@ -215,28 +219,28 @@ final class FactsExtractor: SyntaxVisitor {
     // MARK: - Type scope
 
     override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        typeStack.append(node.name.text)
+        typeStack.append(typeStack.last.map { $0 + "." + node.name.text } ?? node.name.text)
         return .visitChildren
     }
 
     override func visitPost(_ node: ClassDeclSyntax) { typeStack.removeLast() }
 
     override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        typeStack.append(node.name.text)
+        typeStack.append(typeStack.last.map { $0 + "." + node.name.text } ?? node.name.text)
         return .visitChildren
     }
 
     override func visitPost(_ node: ActorDeclSyntax) { typeStack.removeLast() }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        typeStack.append(node.name.text)
+        typeStack.append(typeStack.last.map { $0 + "." + node.name.text } ?? node.name.text)
         return .visitChildren
     }
 
     override func visitPost(_ node: StructDeclSyntax) { typeStack.removeLast() }
 
     override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        typeStack.append(node.name.text)
+        typeStack.append(typeStack.last.map { $0 + "." + node.name.text } ?? node.name.text)
         return .visitChildren
     }
 
@@ -523,6 +527,13 @@ final class FactsExtractor: SyntaxVisitor {
         guard elements[1].is(AssignmentExprSyntax.self), let target = storedTarget(elements[0]) else {
             return .visitChildren
         }
+        // `member = nil` releases what the member holds.
+        if elements.count == 3, elements[2].is(NilLiteralExprSyntax.self), target.ownedChild == nil {
+            collected[typeStack.last ?? Self.fileScopeKey, default: CollectedFacts()].clearedMembers.insert(
+                target.member
+            )
+            return .visitChildren
+        }
 
         // `member = flag ? { … } : nil` parses as five elements: the closure may be on either side of the `:`.
         var candidates: [ExprSyntax] = []
@@ -777,7 +788,7 @@ final class FactsExtractor: SyntaxVisitor {
         } else if let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
             let base = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
             calleeName =
-                (base == "self" || base == "Self" || base == typeName)
+                (base == "self" || base == "Self" || base == typeName.split(separator: ".").last.map(String.init))
                 ? member.declName.baseName.text : nil
         } else {
             calleeName = nil
@@ -1678,6 +1689,11 @@ final class FactsExtractor: SyntaxVisitor {
         // `var token: T { …sink }` — shorthand getter bodies hang directly
         // off the accessor block, with no CodeBlock wrapper.
         if owner.is(AccessorBlockSyntax.self) { return .returned }
+        // A one-statement closure passed to a call whose own result is kept (`let token = withX { …sink }`,
+        // `return withX { …sink }`) returns its token through the call: the call's result is that value.
+        if let closure = owner.as(ClosureExprSyntax.self), Self.isKeptCallResult(ofClosure: closure) {
+            return .returned
+        }
         guard let blockOwner = owner.as(CodeBlockSyntax.self)?.parent else { return .discarded }
         if let function = blockOwner.as(FunctionDeclSyntax.self),
             function.signature.returnClause != nil
@@ -1689,10 +1705,38 @@ final class FactsExtractor: SyntaxVisitor {
         {
             return .returned
         }
-        // Closures stay discarded: without type information their context
+        // Other closures stay discarded: without type information their context
         // (Void or value-returning) is unknowable, and the common
         // `queue.async { publisher.sink { … } }` really does drop the token.
         return .discarded
+    }
+
+    /// Whether `closure` is an argument of a call whose result is bound, assigned or returned.
+    private static func isKeptCallResult(ofClosure closure: ClosureExprSyntax) -> Bool {
+        let call: FunctionCallExprSyntax?
+        if let direct = closure.parent?.as(FunctionCallExprSyntax.self), direct.trailingClosure?.id == closure.id {
+            call = direct
+        } else if let argument = closure.parent?.as(LabeledExprSyntax.self),
+            let list = argument.parent?.as(LabeledExprListSyntax.self)
+        {
+            call = list.parent?.as(FunctionCallExprSyntax.self)
+        } else {
+            call = nil
+        }
+        guard let call else { return false }
+        var outer = Syntax(call)
+        // `try` and `await` wrap the call without consuming its value.
+        while let parent = outer.parent, parent.is(TryExprSyntax.self) || parent.is(AwaitExprSyntax.self) {
+            outer = parent
+        }
+        guard let parent = outer.parent else { return false }
+        if parent.is(InitializerClauseSyntax.self) || parent.is(ReturnStmtSyntax.self) { return true }
+        // `x = withX { … }`: the call is the right-hand side of an assignment.
+        if let sequence = parent.as(ExprListSyntax.self)?.parent?.as(SequenceExprSyntax.self) {
+            let elements = Array(sequence.elements)
+            return elements.count == 3 && elements[1].is(AssignmentExprSyntax.self) && elements[2].id == outer.id
+        }
+        return false
     }
 
     private func classifyAssignment(sequence: SequenceExprSyntax, rhsID: SyntaxIdentifier) -> ResultConsumption {

@@ -578,4 +578,54 @@ import Testing
         #expect(handlerFindings.map(\.severity) == [.warning, .error])
         #expect(handlerFindings.first?.message.hasPrefix("observed:") == true)
     }
+
+    // MARK: - Shapes from large open-source projects (swift-nio, swift-composable-architecture, Vapor)
+
+    @Test("A metatype `T.self` in a stored closure is not a capture of self")
+    func metatypeIsNotSelf() {
+        let source = """
+            final class Handler<Decoder: ByteDecoder> {
+                var deliver: ((inout Decoder, Any) -> Void)?
+                func install() {
+                    self.deliver = { decoder, data in decoder.write(data: data as! Decoder.Outbound.self) }
+                }
+            }
+            """
+        #expect(findings(source).isEmpty)
+        // Positive control: the instance's own `self` still is.
+        let strong = """
+            final class Handler {
+                var deliver: (() -> Void)?
+                func install() { self.deliver = { self.run() } }
+                func run() {}
+            }
+            """
+        #expect(findings(strong).map(\.rule) == [.storedClosureStrongSelf])
+    }
+
+    @Test("A token returned by a closure through a kept call result is not discarded")
+    func closureReturnedThroughCallIsKept() {
+        let source = """
+            import Combine
+            final class Core {
+                var cancellables: [AnyCancellable] = []
+                func run(_ publisher: AnyPublisher<Int, Never>) {
+                    let token = withEscaped { publisher.sink { _ in } }
+                    cancellables.append(token)
+                }
+                func withEscaped<T>(_ body: () -> T) -> T { body() }
+            }
+            """
+        #expect(findings(source).filter { $0.rule == .unstoredLifetimeToken }.isEmpty)
+        // Positive control: the same closure given to a call whose result is dropped does discard it.
+        let dropped = """
+            import Combine
+            final class Core {
+                func run(_ publisher: AnyPublisher<Int, Never>) {
+                    DispatchQueue.main.async { publisher.sink { _ in } }
+                }
+            }
+            """
+        #expect(findings(dropped).contains { $0.rule == .unstoredLifetimeToken })
+    }
 }

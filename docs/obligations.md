@@ -117,6 +117,13 @@ names only rules these checks do not know suppresses nothing.
 
 ## Limits
 
+- A function whose every `rename` is returned to its caller (`return rename(old, new)`, a system-call shim) leaves the
+  flushes to that caller, and is not checked.
+- A slice that ends at a delimiter the function searched for (`slice[..<index]`, `index` from `firstIndex(of: 0)`) ends
+  on an ASCII byte, and is not a cut, whatever bounded the bytes it was sliced from.
+- A bare call of a stored property or a local (`open(url, fields)` on a closure property named `open`) is not the
+  system call of that name, and a bare call in a type matches only a free function or that type's own method.
+
 The checks are syntactic and have no types.
 
 - A handle is recognised by the name of the call that acquires it. A project's own acquirer is found when a function in

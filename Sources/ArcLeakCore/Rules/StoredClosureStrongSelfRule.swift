@@ -46,14 +46,20 @@ struct StoredClosureStrongSelfRule: Rule {
                         "method references have no capture-list syntax; wrap in a closure: { [weak self] in self?.method($0) }"
                 )
             }
+            // The type sets the member to nil somewhere: the cycle is broken when that runs, which the source cannot
+            // show always does. A warning, as for an owned child.
+            let cleared = type.clearedMembers.contains(stored.targetMember)
             return Finding(
                 rule: .storedClosureStrongSelf,
-                severity: configuration.severity(for: .storedClosureStrongSelf),
+                severity: cleared
+                    ? min(configuration.severity(for: .storedClosureStrongSelf), .warning)
+                    : configuration.severity(for: .storedClosureStrongSelf),
                 path: path,
                 line: stored.position.line,
                 column: stored.position.column,
                 message:
-                    "closure stored in '\(stored.targetMember)' captures self strongly — retain cycle: self → \(stored.targetMember) → self",
+                    "closure stored in '\(stored.targetMember)' captures self strongly — retain cycle: self → \(stored.targetMember) → self"
+                    + (cleared ? " until the type sets '\(stored.targetMember)' to nil" : ""),
                 note:
                     "capture with [weak self] and unwrap, or [unowned self] only if the closure can never outlive self (Swift book: same-lifetime rule)"
             )

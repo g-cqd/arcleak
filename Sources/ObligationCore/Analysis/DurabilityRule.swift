@@ -55,9 +55,11 @@ struct DurabilityRule {
     }
 
     func analyze(_ unit: FunctionUnit) -> [Finding] {
-        guard CallFinder.calls(in: unit.statements).contains(where: Self.isRename) else {
-            return []
-        }
+        let renames = CallFinder.calls(in: unit.statements).filter(Self.isRename)
+        guard !renames.isEmpty else { return [] }
+        // A wrapper hands the rename's result to its caller (`return rename(old, new)`, a system-call shim): the
+        // caller flushes, not the wrapper.
+        if renames.allSatisfy({ Self.isReturned(Syntax($0.node), in: unit.statements) }) { return [] }
         let graph = ControlFlowGraph.build(statements: unit.statements, converter: unit.converter)
         let directories = Self.directoryDescriptors(in: unit.statements)
         let events = graph.nodes.map { eventsOf($0, directories: directories) }
@@ -82,6 +84,23 @@ struct DurabilityRule {
             )
         }
         return findings
+    }
+
+    /// Whether `call` is the value returned: the operand of a `return`, or the only statement of the body.
+    private static func isReturned(_ call: Syntax, in statements: CodeBlockItemListSyntax) -> Bool {
+        var node = call
+        while let parent = node.parent {
+            if parent.is(ReturnStmtSyntax.self) { return true }
+            // `try`, `await` and parentheses wrap the call without consuming its value.
+            guard
+                parent.is(TryExprSyntax.self) || parent.is(AwaitExprSyntax.self) || parent.is(TupleExprSyntax.self)
+                    || parent.is(LabeledExprSyntax.self) || parent.is(LabeledExprListSyntax.self)
+            else {
+                return statements.count == 1 && parent.is(CodeBlockItemSyntax.self)
+            }
+            node = parent
+        }
+        return false
     }
 
     // MARK: - Events
