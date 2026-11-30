@@ -3,6 +3,7 @@
 Release history for `arcleak`. Each release has a structured note in [`release-notes/`](release-notes/),
 which is also the body of its GitHub release.
 
+- [`v0.20.2`](release-notes/v0.20.2.md) (2026-12-01) — Fixes `FactsExtraction` localBagStores crash, adds warm `CorpusResultCache` for `SelfStoreCycleRule`, wires `solveWithConvergence` & SIMD `LineIndex`, pins `g-cqd/Aemi` & `g-cqd/AnalyzerKit`.
 - [`v0.20.1`](release-notes/v0.20.1.md) (2026-11-30) — Fixes an out-of-bounds crash in `FactsExtractor.popMethod` on local bag appends of `Task` or rejected reactive calls; repins `analyzerkit` (`72ed6f1`).
 - [`v0.20.0`](release-notes/v0.20.0.md) — `arcleak analyze` now follows where functions store `self` and closures that capture `self` to any depth, through analyzerkit's demand-driven function summaries and primitive retention catalog (ADR-0034).
 - [`v0.19.0`](release-notes/v0.19.0.md) (2026-11-30) — `arcleak obligations` takes its resources from analyzerkit's catalog of primitives (ADR-0034): more of them, matched on the types the source states rather than on names, and fewer false positives.
