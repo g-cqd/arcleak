@@ -170,20 +170,57 @@ public struct Analyzer: Sendable {
         )
         let conditions = CompilationConditions(defines: configuration.activeDefines, platforms: platforms)
         let existing = raw
-        raw.append(
-            contentsOf: await LargeStack.run { [configuration] in
-                let sources = corpusFacts.compactMap { facts -> (String, String)? in
-                    guard let text = try? String(contentsOfFile: facts.path, encoding: .utf8) else { return nil }
-                    return (facts.path, text)
+        let wantSelfStore =
+            configuration.isEnabled(.storedClosureStrongSelf) || configuration.isEnabled(.mutualStrongProperties)
+        if wantSelfStore, !corpusFacts.isEmpty {
+            let fileFingerprints: [(path: String, fingerprint: String)] = scan.files.compactMap { file in
+                guard file.facts?.facts != nil, let fp = file.fingerprint else { return nil }
+                return (path: file.path, fingerprint: fp)
+            }
+            let summaryKey: String? =
+                if cache != nil,
+                    let identity = CacheIdentity.current(tool: ToolInfo.name, version: ToolInfo.version),
+                    fileFingerprints.count == corpusFacts.count
+                {
+                    CorpusResultCache.key(
+                        identity: identity,
+                        pass: "self-store-cycles-v1",
+                        salt: definesSalt,
+                        fileFingerprints: fileFingerprints
+                    )
+                } else {
+                    nil
                 }
-                return SelfStoreCycleRule.check(
-                    sources: sources,
-                    conditions: conditions,
+            let discovered: [SelfStoreCycleRule.LocatedCycle]
+            if let cache, let summaryKey,
+                let cached = CorpusResultCache.load(
+                    [SelfStoreCycleRule.LocatedCycle].self,
+                    from: cache,
+                    pass: "self-store-cycles-v1",
+                    key: summaryKey
+                )
+            {
+                discovered = cached
+            } else {
+                discovered = await LargeStack.run {
+                    let sources = corpusFacts.compactMap { facts -> (String, String)? in
+                        guard let text = try? String(contentsOfFile: facts.path, encoding: .utf8) else { return nil }
+                        return (facts.path, text)
+                    }
+                    return SelfStoreCycleRule.discover(sources: sources, conditions: conditions)
+                }
+                if let cache, let summaryKey {
+                    CorpusResultCache.save(discovered, to: cache, pass: "self-store-cycles-v1", key: summaryKey)
+                }
+            }
+            raw.append(
+                contentsOf: SelfStoreCycleRule.findings(
+                    from: discovered,
                     configuration: configuration,
                     existing: existing
                 )
-            }
-        )
+            )
+        }
 
         // A cancelled run analysed only part of the corpus, and
         // `mutual-strong-properties` draws its conclusion from the whole of it.
