@@ -222,7 +222,10 @@ public struct Analyzer: Sendable {
             let outcome = leaks.analyze(unit)
             result.findings += outcome.findings
             if outcome.returnsHandle { returning.insert(unit.acquirerKey) }
-            result.findings += durability.analyze(unit)
+            if let reason = outcome.degraded, result.degraded == nil { result.degraded = reason }
+            let durabilityOutcome = durability.analyze(unit)
+            result.findings += durabilityOutcome.findings
+            if let reason = durabilityOutcome.degraded, result.degraded == nil { result.degraded = reason }
             result.findings += decodes.analyze(unit, definitions: definitions)
         }
         result.acquirers = returning.sorted()

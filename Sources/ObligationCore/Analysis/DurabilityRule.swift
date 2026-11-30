@@ -58,12 +58,19 @@ struct DurabilityRule {
     /// The `#if` clause a compile reads, when the run states its conditions.
     private let activeClauses: ((IfConfigDeclSyntax) -> IfConfigClauseSyntax?)?
 
-    func analyze(_ unit: FunctionUnit) -> [Finding] {
+    /// What durability analysis found in one function.
+    struct Outcome {
+        var findings: [Finding] = []
+        /// Non-nil when the CFG dataflow fixpoint hit the step budget without converging.
+        var degraded: String?
+    }
+
+    func analyze(_ unit: FunctionUnit) -> Outcome {
         let renames = CallFinder.calls(in: unit.statements).filter(Self.isRename)
-        guard !renames.isEmpty else { return [] }
+        guard !renames.isEmpty else { return Outcome() }
         // A wrapper hands the rename's result to its caller (`return rename(old, new)`, a system-call shim): the
         // caller flushes, not the wrapper.
-        if renames.allSatisfy({ Self.isReturned(Syntax($0.node), in: unit.statements) }) { return [] }
+        if renames.allSatisfy({ Self.isReturned(Syntax($0.node), in: unit.statements) }) { return Outcome() }
         let graph = ControlFlowGraph.build(
             statements: unit.statements,
             converter: unit.converter,
@@ -71,11 +78,15 @@ struct DurabilityRule {
         )
         let directories = Self.directoryDescriptors(in: unit.statements)
         let events = graph.nodes.map { eventsOf($0, directories: directories) }
-        let states = graph.solve(
+        let solved = graph.solveWithConvergence(
             initial: State(),
             join: Self.join,
             transfer: { node, edge, state in Self.apply(events[node.id], node: node, edge: edge, state) }
         )
+        guard solved.converged else {
+            return Outcome(degraded: "durability dataflow did not converge in \(unit.name); skipped")
+        }
+        let states = solved.states
 
         var findings: [Finding] = []
         for node in graph.nodes where events[node.id].contains(where: { if case .rename = $0 { true } else { false } })
@@ -91,7 +102,7 @@ struct DurabilityRule {
                 directoryNotFlushed(rename: pending, exit: exit.id, graph: graph, states: states, unit: unit)
             )
         }
-        return findings
+        return Outcome(findings: findings)
     }
 
     /// Whether `call` is the value returned: the operand of a `return`, or the only statement of the body.

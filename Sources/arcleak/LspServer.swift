@@ -1,5 +1,6 @@
 import ArcLeakCore
 import ProjectModel
+import SourceCorpus
 import SystemPackage
 
 #if canImport(FoundationEssentials)
@@ -99,40 +100,22 @@ struct LspServer {
     }
 
     /// Maps swift-syntax's 1-based UTF-8 byte columns to LSP's 0-based
-    /// UTF-16 characters in the document text sent by the client.
+    /// UTF-16 characters using `SourceCorpus.LineIndex` (SIMD line indexing + O(1) ASCII fast path).
     private struct TextPositions {
-        let bytes: [UInt8]
-        let lineStarts: [Int]
+        let index: LineIndex
 
         init(_ source: String) {
-            bytes = Array(source.utf8)
-            var starts = [0]
-            var index = 0
-            while index < bytes.count {
-                if bytes[index] == UInt8(ascii: "\r"), index + 1 < bytes.count,
-                    bytes[index + 1] == UInt8(ascii: "\n")
-                {
-                    index += 1
-                }
-                if bytes[index] == UInt8(ascii: "\n") || bytes[index] == UInt8(ascii: "\r") {
-                    starts.append(index + 1)
-                }
-                index += 1
-            }
-            lineStarts = starts
+            index = LineIndex(Array(source.utf8))
         }
 
         /// Returns nil when a finding does not point into this document.
         func position(line: Int, byteColumn: Int) -> OutPosition? {
-            guard line >= 1, line <= lineStarts.count, byteColumn >= 1 else { return nil }
-            let start = lineStarts[line - 1]
-            let end = line < lineStarts.count ? lineStarts[line] : bytes.count
-            guard byteColumn - 1 <= end - start else { return nil }
-            let prefixEnd = start + byteColumn - 1
-            return OutPosition(
-                line: line - 1,
-                character: String(decoding: bytes[start..<prefixEnd], as: UTF8.self).utf16.count
-            )
+            guard byteColumn >= 1,
+                let lineBytes = index.length(ofLine: line),
+                byteColumn - 1 <= lineBytes,
+                let character = index.utf16Offset(line: line, utf8Column: byteColumn)
+            else { return nil }
+            return OutPosition(line: line - 1, character: character)
         }
     }
     struct Diagnostic: Encodable {

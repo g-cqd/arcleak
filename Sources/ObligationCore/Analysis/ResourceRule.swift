@@ -189,6 +189,8 @@ struct ResourceRule {
         var findings: [Finding] = []
         /// Whether the function returns a handle it acquired, which makes its callers acquirers.
         var returnsHandle = false
+        /// Non-nil when the CFG dataflow fixpoint hit the step budget without converging.
+        var degraded: String?
     }
 
     /// The fewest arguments a call needs to be the C function of that name, so `open(&state)` in a type that
@@ -284,13 +286,18 @@ struct ResourceRule {
             activeClause: activeClauses
         )
         let infos = graph.nodes.map { info(for: $0) }
-        let states = graph.solve(
+        let solved = graph.solveWithConvergence(
             initial: Set<Held>(),
             join: { $0.union($1) },
             transfer: { node, edge, state in transfer(node, edge, state, infos[node.id]) }
         )
+        let states = solved.states
 
         var outcome = Outcome()
+        if !solved.converged {
+            outcome.degraded = "resource dataflow did not converge in \(unit.name); skipped"
+            return outcome
+        }
         var reported: Set<Int> = []
         let releases = ReleaseSites(kinds: kinds, statements: unit.statements)
         for exit in preferredExits(graph) {
