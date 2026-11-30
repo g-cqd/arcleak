@@ -168,6 +168,22 @@ public struct Analyzer: Sendable {
                 RuleEngine.checkCorpus(corpus: corpusFacts, configuration: configuration, index: corpusIndex)
             }
         )
+        let conditions = CompilationConditions(defines: configuration.activeDefines, platforms: platforms)
+        let existing = raw
+        raw.append(
+            contentsOf: await LargeStack.run { [configuration] in
+                let sources = corpusFacts.compactMap { facts -> (String, String)? in
+                    guard let text = try? String(contentsOfFile: facts.path, encoding: .utf8) else { return nil }
+                    return (facts.path, text)
+                }
+                return SelfStoreCycleRule.check(
+                    sources: sources,
+                    conditions: conditions,
+                    configuration: configuration,
+                    existing: existing
+                )
+            }
+        )
 
         // A cancelled run analysed only part of the corpus, and
         // `mutual-strong-properties` draws its conclusion from the whole of it.
@@ -232,6 +248,17 @@ public struct Analyzer: Sendable {
                 corpus: [facts],
                 configuration: configuration,
                 index: corpusIndex
+            )
+        )
+        raw.append(
+            contentsOf: SelfStoreCycleRule.check(
+                sources: [(path, source)],
+                conditions: CompilationConditions(
+                    defines: configuration.activeDefines,
+                    platforms: Set(configuration.platforms ?? [])
+                ),
+                configuration: configuration,
+                existing: raw
             )
         )
         let report = Self.assemble(raw: raw, corpus: [facts], regionSelection: regionSelection)

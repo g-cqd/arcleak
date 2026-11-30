@@ -1212,6 +1212,126 @@
             {
               "physicalLocation" : {
                 "artifactLocation" : {
+                  "uri" : "Fixtures\/Leaks\/SelfStoreCycles.swift",
+                  "uriBaseId" : "SRCROOT"
+                },
+                "region" : {
+                  "startColumn" : 1,
+                  "startLine" : 18
+                }
+              }
+            }
+          ],
+          "message" : {
+            "text" : "'ParentScreen.attach()' stores self strongly in 'panel.host' (UIViewController) — retain cycle: ParentScreen → panel → host → ParentScreen — every property along ParentScreen → panel → host → ParentScreen is strong; make the back-reference weak or break it on teardown"
+          },
+          "partialFingerprints" : {
+            "arcleak\/v1" : "c50048fc60d5b5a6"
+          },
+          "ruleId" : "mutual-strong-properties"
+        },
+        {
+          "level" : "warning",
+          "locations" : [
+            {
+              "physicalLocation" : {
+                "artifactLocation" : {
+                  "uri" : "Fixtures\/Leaks\/SelfStoreCycles.swift",
+                  "uriBaseId" : "SRCROOT"
+                },
+                "region" : {
+                  "startColumn" : 1,
+                  "startLine" : 19
+                }
+              }
+            }
+          ],
+          "message" : {
+            "text" : "'ParentScreen.attach()' stores self strongly in 'panel.owner' — retain cycle: ParentScreen → panel → owner → ParentScreen — every property along ParentScreen → panel → owner → ParentScreen is strong; make the back-reference weak or break it on teardown"
+          },
+          "partialFingerprints" : {
+            "arcleak\/v1" : "29a0c8c3db17b88d"
+          },
+          "ruleId" : "mutual-strong-properties"
+        },
+        {
+          "level" : "error",
+          "locations" : [
+            {
+              "physicalLocation" : {
+                "artifactLocation" : {
+                  "uri" : "Fixtures\/Leaks\/SelfStoreCycles.swift",
+                  "uriBaseId" : "SRCROOT"
+                },
+                "region" : {
+                  "startColumn" : 1,
+                  "startLine" : 28
+                }
+              }
+            }
+          ],
+          "message" : {
+            "text" : "closure stored in 'onFinish' captures self strongly — retain cycle: self → onFinish → closure → self — capture [weak self], or break one strong link along self → onFinish → closure → self"
+          },
+          "partialFingerprints" : {
+            "arcleak\/v1" : "6853818b8c8375b3"
+          },
+          "ruleId" : "stored-closure-strong-self"
+        },
+        {
+          "level" : "warning",
+          "locations" : [
+            {
+              "physicalLocation" : {
+                "artifactLocation" : {
+                  "uri" : "Fixtures\/Leaks\/SelfStoreCycles.swift",
+                  "uriBaseId" : "SRCROOT"
+                },
+                "region" : {
+                  "startColumn" : 1,
+                  "startLine" : 38
+                }
+              }
+            }
+          ],
+          "message" : {
+            "text" : "closure stored in 'branch.leaf.onTap' captures self strongly — retain cycle: self → branch → leaf → onTap → closure → self — capture [weak self], or break one strong link along self → branch → leaf → onTap → closure → self"
+          },
+          "partialFingerprints" : {
+            "arcleak\/v1" : "617bb4ba8c9e2e2a"
+          },
+          "ruleId" : "stored-closure-strong-self"
+        },
+        {
+          "level" : "warning",
+          "locations" : [
+            {
+              "physicalLocation" : {
+                "artifactLocation" : {
+                  "uri" : "Fixtures\/Leaks\/SelfStoreCycles.swift",
+                  "uriBaseId" : "SRCROOT"
+                },
+                "region" : {
+                  "startColumn" : 1,
+                  "startLine" : 47
+                }
+              }
+            }
+          ],
+          "message" : {
+            "text" : "closure retained via 'control-action' on 'button' captures self strongly — retain cycle: self → button → control-action → closure → self — capture [weak self], or break one strong link along self → button → control-action → closure → self"
+          },
+          "partialFingerprints" : {
+            "arcleak\/v1" : "56f8d95156198eb9"
+          },
+          "ruleId" : "stored-closure-strong-self"
+        },
+        {
+          "level" : "warning",
+          "locations" : [
+            {
+              "physicalLocation" : {
+                "artifactLocation" : {
                   "uri" : "Fixtures\/Leaks\/SignalDisposableSelf.swift",
                   "uriBaseId" : "SRCROOT"
                 },
@@ -2096,7 +2216,7 @@
               }
             }
           ],
-          "version" : "0.19.0"
+          "version" : "0.20.0"
         }
       }
     }

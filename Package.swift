@@ -39,7 +39,7 @@ let package = Package(
         .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "7aca98cb8cccc833cbfd19f0fee50d29c69df163"),
         .package(
             url: "https://github.com/g-cqd/analyzerkit.git",
-            revision: "6057e7b02873c5f94b1dec758d8d051cf7f511cc"
+            revision: "d88a5958b68fbe981803e9a81748903d3a6781c9"
         ),
     ],
     targets: [
@@ -61,6 +61,7 @@ let package = Package(
                 .product(name: "Suppression", package: "analyzerkit"),
                 .product(name: "ReportSupport", package: "analyzerkit"),
                 .product(name: "SemanticEmbedding", package: "analyzerkit"),
+                .product(name: "Summaries", package: "analyzerkit"),
                 .product(
                     name: "IndexStoreDB",
                     package: "indexstore-db",

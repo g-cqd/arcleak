@@ -52,24 +52,7 @@ final class ListScreen {
     func open() {}
 }
 
-// Gap 6: a back-reference typed as a supertype or a protocol. The child keeps
-// its parent as `UIViewController` (or `any ChildOwner`), so the type-level
-// ownership graph has no edge back to `ParentScreen` and finds no cycle.
-protocol ChildOwner: AnyObject {}
-
-final class ChildPanel {
-    var host: UIViewController?
-    var owner: (any ChildOwner)?
-}
-
-final class ParentScreen: UIViewController, ChildOwner {
-    let panel = ChildPanel()
-
-    func attach() {
-        panel.host = self
-        panel.owner = self
-    }
-}
+// (Gap 6: back-reference typed as a supertype or a protocol — FIXED, moved to Leaks/SelfStoreCycles.swift.)
 
 // Gap 7: a repeating timer invalidated only in a teardown method that nothing
 // may call. A reachable `invalidate()` silences timer-retains-self, so a
