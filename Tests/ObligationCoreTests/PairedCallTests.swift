@@ -12,7 +12,7 @@ import Testing
         // a capture session's setup.
         let found = leaks(
             """
-            func configure() throws {
+            func configure(session: AVCaptureSession, device: AVCaptureDevice) throws {
                 session.beginConfiguration()
                 try addVideoInput(session: session, device: device)
                 try addVideoOutput(session: session)
@@ -32,14 +32,30 @@ import Testing
         "session.beginConfiguration()\naddInputWithoutThrowing(session)\nsession.commitConfiguration()",
     ])
     func `a configuration committed on every path, or with nothing that leaves between, is not`(body: String) {
+        #expect(
+            leaks("final class Camera {\nlet session = AVCaptureSession()\nfunc configure() throws {\n\(body)\n}\n}")
+                .isEmpty
+        )
+    }
+
+    @Test func `only a receiver whose type the source states is matched: a name proves nothing`() throws {
+        let body = "session.beginConfiguration()\ntry addInput(session)\nsession.commitConfiguration()"
         #expect(leaks("func configure() throws {\n\(body)\n}").isEmpty)
+        #expect(leaks("func configure(session: Recorder) throws {\n\(body)\n}").isEmpty)
+        let member =
+            "final class Camera {\nprivate let session: AVCaptureSession\nfunc configure() throws {\n\(body)\n}\n}"
+        #expect(try #require(leaks(member).first).line == 4)
+        // A local of the same name hides the member.
+        let hidden =
+            "final class Camera {\nprivate let session = AVCaptureSession()\nfunc configure() throws {\nlet session = make()\n\(body)\n}\n}"
+        #expect(leaks(hidden).isEmpty)
     }
 
     @Test func `a device lock that fails holds nothing, and one released on every path is fine`() throws {
         #expect(
             leaks(
                 """
-                func torch() throws {
+                func torch(device: AVCaptureDevice) throws {
                     try device.lockForConfiguration()
                     device.torchMode = .on
                     device.unlockForConfiguration()
@@ -50,7 +66,7 @@ import Testing
         let found = try #require(
             leaks(
                 """
-                func zoom(_ factor: Double) throws {
+                func zoom(_ factor: Double, device: AVCaptureDevice) throws {
                     try device.lockForConfiguration()
                     try device.setZoom(factor)
                     device.unlockForConfiguration()

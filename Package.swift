@@ -39,7 +39,7 @@ let package = Package(
         .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "7aca98cb8cccc833cbfd19f0fee50d29c69df163"),
         .package(
             url: "https://github.com/g-cqd/analyzerkit.git",
-            revision: "7089a3e113b77f35d9c8f9783e2a4452f0e22275"
+            revision: "ec3dc45299b9fbc7c56830845c13e18b79cef0cb"
         ),
     ],
     targets: [
@@ -100,6 +100,7 @@ let package = Package(
                 .product(name: "CorpusScan", package: "analyzerkit"),
                 .product(name: "ReportSupport", package: "analyzerkit"),
                 .product(name: "ControlFlow", package: "analyzerkit"),
+                .product(name: "Primitives", package: "analyzerkit"),
             ],
             swiftSettings: strictSwiftSettings
         ),

@@ -13,6 +13,9 @@ struct FunctionUnit {
     let typeName: String?
     /// The parameters, by the name the body uses, with their written type.
     var parameters: [Parameter] = []
+    /// The stored properties of the enclosing type that the file declares with a type the source states (`let lock:
+    /// NSLock`, `let lock = NSLock()`).
+    var memberTypes: [String: String] = [:]
 
     struct Parameter {
         let name: String
@@ -61,6 +64,8 @@ final class UnitCollector: SyntaxVisitor {
     private(set) var declared: Set<String> = []
     /// The stored properties the file's types declare.
     private(set) var properties: Set<String> = []
+    /// Their types where the source states them, by enclosing type.
+    private var memberTypes: [String: [String: String]] = [:]
     private var types: [String] = []
     private let converter: SourceLocationConverter
     private let path: String
@@ -76,6 +81,11 @@ final class UnitCollector: SyntaxVisitor {
     {
         let collector = UnitCollector(converter: converter, path: path)
         collector.walk(tree)
+        // A property may be declared after the methods that use it, or in another extension of the file.
+        for index in collector.units.indices {
+            guard let owner = collector.units[index].typeName else { continue }
+            collector.units[index].memberTypes = collector.memberTypes[owner] ?? [:]
+        }
         return (collector.units, collector.definitions, collector.declared, collector.properties)
     }
 
@@ -110,6 +120,11 @@ final class UnitCollector: SyntaxVisitor {
             for binding in node.bindings {
                 if let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
                     properties.insert(name)
+                    if let owner = types.last, node.modifiers.allSatisfy({ $0.name.tokenKind != .keyword(.static) }),
+                        let type = TypeScope.declaredType(binding)
+                    {
+                        memberTypes[owner, default: [:]][name] = type
+                    }
                 }
             }
         }

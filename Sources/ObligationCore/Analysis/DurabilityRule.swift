@@ -52,7 +52,11 @@ struct DurabilityRule {
     init(configuration: Configuration) {
         severity = configuration.severity(of: .replaceNotDurable)
         extraFlush = Set(configuration.flush)
+        activeClauses = configuration.conditions.activeClauses
     }
+
+    /// The `#if` clause a compile reads, when the run states its conditions.
+    private let activeClauses: ((IfConfigDeclSyntax) -> IfConfigClauseSyntax?)?
 
     func analyze(_ unit: FunctionUnit) -> [Finding] {
         let renames = CallFinder.calls(in: unit.statements).filter(Self.isRename)
@@ -60,7 +64,11 @@ struct DurabilityRule {
         // A wrapper hands the rename's result to its caller (`return rename(old, new)`, a system-call shim): the
         // caller flushes, not the wrapper.
         if renames.allSatisfy({ Self.isReturned(Syntax($0.node), in: unit.statements) }) { return [] }
-        let graph = ControlFlowGraph.build(statements: unit.statements, converter: unit.converter)
+        let graph = ControlFlowGraph.build(
+            statements: unit.statements,
+            converter: unit.converter,
+            activeClause: activeClauses
+        )
         let directories = Self.directoryDescriptors(in: unit.statements)
         let events = graph.nodes.map { eventsOf($0, directories: directories) }
         let states = graph.solve(

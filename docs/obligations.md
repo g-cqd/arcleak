@@ -24,10 +24,19 @@ silent about the rest.
 
 ### `leak-on-exit`
 
-A descriptor or handle is closed, handed on or returned on every path out. Handles come from `open`,
-`FileDescriptor.open`, `socket`, `opendir`, `fopen`, any function in the analyzed files that returns one, and the
+A descriptor or handle is closed, handed on or returned on every path out. Handles are the lifetimes of analyzerkit's
+catalog of primitives (`open`, `socket`, `dup`, `mkstemp`, `FileDescriptor.open`, `fopen`, `popen`, `opendir`, `mmap`,
+`UnsafeMutablePointer.allocate`, `beginBackgroundTask`), any function in the analyzed files that returns one, and the
 functions you declare under `resources`. A pair begun on a receiver or an argument (`session.beginConfiguration()`,
-`device.lockForConfiguration()`, `CVPixelBufferLockBaseAddress(b, …)`) is ended on every path out.
+`device.lockForConfiguration()`, `url.startAccessingSecurityScopedResource()`, `lock.lock()` on an `NSLock`,
+`os_unfair_lock_lock(&l)`, `CVPixelBufferLockBaseAddress(b, …)`) is ended on every path out.
+
+A method acquires only on a receiver whose type the source states (a parameter, a local, or a stored property declared
+in the same file) and the catalog names: `session.beginConfiguration()` on an untyped name is not matched. A pair is
+reported only in a function that ends it on some path itself; a helper that only takes a lock hands it to another
+method. A semaphore's `wait()` and a group's `enter()` are reported only on one the function creates, and not when a
+closure (a completion handler) or a call before the acquisition ends it. A `FileHandle` closes its descriptor when it is
+deinitialized, so it is no obligation.
 
 ```swift
 func size(of path: String) throws -> Int {

@@ -1,4 +1,5 @@
 import ControlFlow
+import Primitives
 import ProjectModel
 import SwiftSyntax
 
@@ -19,6 +20,13 @@ struct ResourceRule {
         let release: Set<String>
         let releaseMethods: Set<String>
         let holds: Configuration.Resource.Holds
+        /// Methods that acquire, with the catalog types whose values they acquire on: a call matches only on a receiver
+        /// whose type the source states and the catalog lists. Empty for a configured resource, matched by name.
+        var methodAcquires: [String: Set<String>] = [:]
+        /// Static members that acquire, as `Type.name`, matched on the type the call names.
+        var staticAcquires: Set<String> = []
+        /// Reported only when the held value is a local the function creates (``Lifetime/Scope/localValue``).
+        var requiresLocalHolder = false
     }
 
     /// A corpus function that returns a handle it acquired, from its ``FunctionUnit/acquirerKey``.
@@ -94,48 +102,78 @@ struct ResourceRule {
         }
     }
 
-    static let defaults: [Configuration.Resource] = [
-        Configuration.Resource(
-            label: "file descriptor",
-            acquire: [
-                "open", "Darwin.open", "Glibc.open", "FileDescriptor.open", "System.FileDescriptor.open", "openat",
-                "dup", "Darwin.dup", "dup2", "socket", "Darwin.socket", "accept", "mkstemp", "shm_open", "pipe",
-            ],
-            release: ["close", "Darwin.close", "Glibc.close"],
-            negativeIsInvalid: true
-        ),
-        Configuration.Resource(
-            label: "directory stream",
-            acquire: ["opendir", "Darwin.opendir", "fdopendir"],
-            release: ["closedir", "Darwin.closedir"]
-        ),
-        Configuration.Resource(
-            label: "file stream",
-            acquire: ["fopen", "Darwin.fopen", "fdopen", "tmpfile"],
-            release: ["fclose", "Darwin.fclose"]
-        ),
-        // AVCaptureSession: changes take effect at the outermost commit; one never committed leaves the session in
-        // configuration, and the next begin nests inside it.
-        Configuration.Resource(
-            label: "capture-session configuration",
-            acquire: ["beginConfiguration"],
-            release: ["commitConfiguration"],
-            holds: .receiver
-        ),
-        // AVCaptureDevice: "you must call unlockForConfiguration()" once the lock was obtained.
-        Configuration.Resource(
-            label: "capture-device configuration lock",
-            acquire: ["lockForConfiguration"],
-            release: ["unlockForConfiguration"],
-            holds: .receiver
-        ),
-        Configuration.Resource(
-            label: "pixel-buffer base-address lock",
-            acquire: ["CVPixelBufferLockBaseAddress"],
-            release: ["CVPixelBufferUnlockBaseAddress"],
-            holds: .firstArgument
-        ),
+    /// The kinds the platform defines, from analyzerkit's catalog of primitives: every lifetime but those the
+    /// deinitialization of the value ends (`FileHandle`), which are no obligation.
+    static let catalogKinds: [Kind] = Catalog.lifetimes.filter { !$0.endsOnDeinit }.compactMap(kind(of:))
+
+    /// Labels the reports used before the catalog, kept so messages do not change.
+    static let labels: [String: String] = [
+        "pixel-buffer-base-address": "pixel-buffer base-address lock",
+        "capture-device-configuration-lock": "capture-device configuration lock",
+        "capture-session-configuration": "capture-session configuration",
+        "lock-held": "NSLock held",
+        "unfair-lock-held": "os_unfair_lock held",
+        "pthread-mutex-held": "pthread mutex held",
+        "objc-sync-held": "objc_sync lock held",
     ]
+
+    /// A catalog lifetime as a kind, nil for a shape this rule does not follow (a lifetime held by a labelled argument).
+    static func kind(of lifetime: Lifetime) -> Kind? {
+        let holds: Configuration.Resource.Holds
+        switch lifetime.held {
+        case .result: holds = .result
+        case .receiver: holds = .receiver
+        case .argument(0): holds = .firstArgument
+        default: return nil
+        }
+        func spellings(_ name: String) -> [String] { [name, "Darwin." + name, "Glibc." + name] }
+        var acquire: Set<String> = []
+        var methods: [String: Set<String>] = [:]
+        var statics: Set<String> = []
+        for symbol in lifetime.acquire {
+            switch (symbol.type, symbol.isStatic) {
+            case (nil, _): acquire.formUnion(spellings(symbol.name))
+            case (let type?, true): statics.insert(type + "." + symbol.name)
+            case (let type?, false): methods[symbol.name, default: []].insert(type)
+            }
+        }
+        var release: Set<String> = []
+        var releaseMethods: Set<String> = []
+        for symbol in lifetime.release {
+            if symbol.type == nil {
+                release.formUnion(spellings(symbol.name))
+                releaseMethods.insert(symbol.name)
+            } else if symbol.isStatic {
+                release.insert(symbol.type! + "." + symbol.name)
+            } else {
+                releaseMethods.insert(symbol.name)
+            }
+        }
+        var kind = Kind(
+            label: labels[lifetime.id] ?? String(lifetime.id.map { $0 == "-" ? " " : $0 }),
+            acquire: acquire,
+            acquireByName: [:],
+            release: release,
+            releaseMethods: releaseMethods,
+            holds: holds
+        )
+        kind.methodAcquires = methods
+        kind.staticAcquires = statics
+        kind.requiresLocalHolder = lifetime.scope == .localValue
+        return kind
+    }
+
+    /// A configured resource as a kind, matched by name.
+    static func kind(of resource: Configuration.Resource) -> Kind {
+        Kind(
+            label: resource.label,
+            acquire: Set(resource.acquire),
+            acquireByName: [:],
+            release: Set(resource.release),
+            releaseMethods: Set(resource.release.map { $0.split(separator: ".").last.map(String.init) ?? $0 }),
+            holds: resource.holds
+        )
+    }
 
     /// What the analysis found in one function.
     struct Outcome {
@@ -147,8 +185,9 @@ struct ResourceRule {
     /// The fewest arguments a call needs to be the C function of that name, so `open(&state)` in a type that
     /// declares its own `open` is not taken for `open(2)`.
     static let minimumArguments: [String: Int] = [
-        "open": 2, "openat": 3, "dup": 1, "dup2": 2, "socket": 3, "accept": 3, "mkstemp": 1, "shm_open": 3, "pipe": 1,
-        "opendir": 1, "fdopendir": 1, "fopen": 2, "fdopen": 2, "tmpfile": 0,
+        "open": 2, "openat": 3, "dup": 1, "dup2": 2, "socket": 3, "accept": 3, "mkstemp": 1, "shm_open": 3, "creat": 2,
+        "opendir": 1, "fdopendir": 1, "fopen": 2, "fdopen": 2, "popen": 2, "tmpfile": 0, "mmap": 6,
+        "CVPixelBufferLockBaseAddress": 2, "os_unfair_lock_lock": 1, "pthread_mutex_lock": 1, "objc_sync_enter": 1,
     ]
 
     let kinds: [Kind]
@@ -159,49 +198,62 @@ struct ResourceRule {
     private var scope = TypeScope()
     let severity: Severity
     let negativeIsInvalid: Set<String>
+    /// The `#if` clause a compile reads, when the run states its conditions.
+    let activeClauses: ((IfConfigDeclSyntax) -> IfConfigClauseSyntax?)?
+    /// The last name of every call that can acquire, of any kind: a call named otherwise is rejected at once.
+    private let acquiringNames: Set<String>
 
     init(configuration: Configuration, acquirers: Set<String>, declared: Set<String> = [], properties: Set<String> = [])
     {
         self.declared = declared
         self.properties = properties
-        var all = Self.defaults + configuration.resources
+        var all = Self.catalogKinds + configuration.resources.map(Self.kind(of:))
         var negative: Set<String> = []
-        for resource in all where resource.negativeIsInvalid { negative.formUnion(resource.acquire) }
+        // A descriptor is valid only when non-negative; a configured resource says so itself.
+        for kind in Self.catalogKinds where kind.label == "file descriptor" { negative.formUnion(kind.acquire) }
+        for resource in configuration.resources where resource.negativeIsInvalid {
+            negative.formUnion(resource.acquire)
+        }
         // Functions of the corpus that return a handle acquire like the system calls do, and release like a descriptor.
         if !acquirers.isEmpty {
+            var byName: [String: [Acquirer]] = [:]
+            for key in acquirers.sorted() {
+                let (name, acquirer) = Acquirer.parse(key)
+                byName[name, default: []].append(acquirer)
+            }
             all.append(
-                Configuration.Resource(
+                Kind(
                     label: "handle",
                     acquire: [],
-                    release: ["close", "Darwin.close", "Glibc.close"]
+                    acquireByName: byName,
+                    release: ["close", "Darwin.close", "Glibc.close"],
+                    releaseMethods: ["close"],
+                    holds: .result
                 )
             )
         }
-        var byName: [String: [Acquirer]] = [:]
-        for key in acquirers.sorted() {
-            let (name, acquirer) = Acquirer.parse(key)
-            byName[name, default: []].append(acquirer)
+        kinds = all
+        var names: Set<String> = []
+        for kind in all {
+            for callee in kind.acquire { names.insert(callee.split(separator: ".").last.map(String.init) ?? callee) }
+            names.formUnion(kind.methodAcquires.keys)
+            names.formUnion(kind.acquireByName.keys)
+            for named in kind.staticAcquires {
+                names.insert(named.split(separator: ".").last.map(String.init) ?? named)
+            }
         }
-        kinds = all.enumerated().map { index, resource in
-            Kind(
-                label: resource.label,
-                acquire: Set(resource.acquire),
-                acquireByName: index == all.count - 1 && !acquirers.isEmpty ? byName : [:],
-                release: Set(resource.release),
-                releaseMethods: Set(resource.release.map { $0.split(separator: ".").last.map(String.init) ?? $0 }),
-                holds: resource.holds
-            )
-        }
+        acquiringNames = names
         severity = configuration.severity(of: .leakOnExit)
         negativeIsInvalid = negative
+        activeClauses = configuration.conditions.activeClauses
     }
 
     // MARK: - Analysis
 
     func analyze(_ unit: FunctionUnit) -> Outcome {
         var scoped = self
-        scoped.scope = TypeScope(unit)
         scoped.locals = VariableNames.declared(in: unit.statements)
+        scoped.scope = TypeScope(unit, locals: scoped.locals)
         return scoped.analyzeInScope(unit)
     }
 
@@ -217,7 +269,11 @@ struct ResourceRule {
         else {
             return Outcome()
         }
-        let graph = ControlFlowGraph.build(statements: unit.statements, converter: unit.converter)
+        let graph = ControlFlowGraph.build(
+            statements: unit.statements,
+            converter: unit.converter,
+            activeClause: activeClauses
+        )
         let infos = graph.nodes.map { info(for: $0) }
         let states = graph.solve(
             initial: Set<Held>(),
@@ -227,9 +283,11 @@ struct ResourceRule {
 
         var outcome = Outcome()
         var reported: Set<Int> = []
+        let releases = ReleaseSites(kinds: kinds, statements: unit.statements)
         for exit in preferredExits(graph) {
             guard let held = states[exit] else { continue }
-            for leaked in held.sorted(by: { $0.site < $1.site }) where reported.insert(leaked.site).inserted {
+            for leaked in held.sorted(by: { $0.site < $1.site })
+            where owns(leaked, releases: releases, graph: graph) && reported.insert(leaked.site).inserted {
                 outcome.findings.append(finding(for: leaked, exit: exit, graph: graph, states: states, unit: unit))
             }
         }
@@ -251,6 +309,21 @@ struct ResourceRule {
         }
         outcome.returnsHandle = returnsHandle(graph, states: states, unit: unit)
         return outcome
+    }
+
+    /// Whether ending a paired acquisition is this function's own job, which a lock helper's or a semaphore's by design
+    /// is not. A handle returned by the call is always its caller's. A pair (`lock()`, `unlock()`) is when the function
+    /// itself ends it on some path: one that never does hands it to another method. A lifetime scoped to a local value
+    /// is not, either, when a closure ends it (a completion handler signalling a semaphore runs at a time the paths do
+    /// not show) or a release comes before the acquisition (`signal()` then `wait()` on a semaphore created at 0).
+    private func owns(_ held: Held, releases: ReleaseSites, graph: ControlFlowGraph) -> Bool {
+        let kind = kinds[held.kind]
+        guard kind.holds != .result else { return true }
+        let sites = releases.sites[held.name] ?? []
+        guard !sites.isEmpty else { return false }
+        guard kind.requiresLocalHolder else { return true }
+        let acquired = graph.nodes[held.site].syntax?.positionAfterSkippingLeadingTrivia.utf8Offset ?? 0
+        return !sites.contains { $0.inClosure || $0.offset < acquired }
     }
 
     /// A `return` of a held name or of an acquiring call, or a body that is one acquiring expression (F1b).
@@ -311,9 +384,14 @@ struct ResourceRule {
                         let value = binding.initializer?.value, let kind = acquiredKindOfExpression(value)
                     {
                         info.acquisitions.append(Acquisition(name: name, kind: kind, viaBinding: true))
+                    } else if let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                        binding.initializer.map({ SyntaxFacts.bareName($0.value) == name }) ?? true
+                    {
+                        // `if let handle` of a held optional: where it fails, the optional is nil and holds nothing.
+                        info.checks.append((name, true))
                     }
                 case .expression(let expression):
-                    if let check = Self.check(in: expression) { info.checks.append(check) }
+                    info.checks += Self.checks(in: expression)
                 default:
                     break
                 }
@@ -352,6 +430,31 @@ struct ResourceRule {
         return next
     }
 
+    /// The checks a condition makes. Of `a && b`, only those that fail the handle hold for sure, where it is true; of
+    /// `a || b`, only those that pass it, where it is false. A mix of the two is left alone.
+    private static func checks(in expression: ExprSyntax) -> [(name: String, validWhenTrue: Bool)] {
+        guard let sequence = expression.as(SequenceExprSyntax.self) else { return [] }
+        let elements = Array(sequence.elements)
+        let operators = elements.compactMap { $0.as(BinaryOperatorExprSyntax.self)?.operator.text }
+        let joiner = operators.contains("&&") ? "&&" : operators.contains("||") ? "||" : nil
+        guard let joiner else { return check(in: expression).map { [$0] } ?? [] }
+        guard !(operators.contains("&&") && operators.contains("||")) else { return [] }
+        var parts: [[ExprSyntax]] = [[]]
+        for element in elements {
+            if element.as(BinaryOperatorExprSyntax.self)?.operator.text == joiner {
+                parts.append([])
+            } else {
+                parts[parts.count - 1].append(element)
+            }
+        }
+        return parts.compactMap { part in
+            guard part.count == 3 else { return nil }
+            let single = SequenceExprSyntax(elements: ExprListSyntax(part.map { $0.detached }))
+            guard let found = check(in: ExprSyntax(single)) else { return nil }
+            return found.validWhenTrue == (joiner == "||") ? found : nil
+        }
+    }
+
     /// `name >= 0` and the like.
     private static func check(in expression: ExprSyntax) -> (name: String, validWhenTrue: Bool)? {
         guard let sequence = expression.as(SequenceExprSyntax.self) else { return nil }
@@ -367,6 +470,14 @@ struct ResourceRule {
             default: return nil
             }
         }
+        // A mapping mmap could not make is `MAP_FAILED`, `(void *)-1`.
+        if Self.mapFailed.contains(elements[2].trimmedDescription) {
+            switch op {
+            case "!=": return (name, true)
+            case "==": return (name, false)
+            default: return nil
+            }
+        }
         guard let value = literal(elements[2]) else { return nil }
         switch (op, value) {
         case (">=", 0), (">", -1), ("!=", -1): return (name, true)
@@ -374,6 +485,11 @@ struct ResourceRule {
         default: return nil
         }
     }
+
+    /// How Swift code writes mmap's failure result.
+    static let mapFailed: Set<String> = [
+        "MAP_FAILED", "UnsafeMutableRawPointer(bitPattern: -1)", "UnsafeMutableRawPointer(bitPattern: -1)!",
+    ]
 
     private static func literal(_ expression: ExprSyntax) -> Int? {
         if let integer = expression.as(IntegerLiteralExprSyntax.self) { return Int(integer.literal.text) }
@@ -388,6 +504,7 @@ struct ResourceRule {
     // MARK: - Acquisition
 
     fileprivate func acquiredKind(of call: CallSite) -> Int? {
+        guard acquiringNames.contains(call.last) else { return nil }
         for (index, kind) in kinds.enumerated() {
             if let candidates = kind.acquireByName[call.last] {
                 let count =
@@ -405,7 +522,18 @@ struct ResourceRule {
                     if candidates.contains(where: { $0.accepts(count: count, base: base) }) { return index }
                 }
             }
-            guard kind.holds == .result, kind.acquire.contains(call.callee) else { continue }
+            guard kind.holds == .result else { continue }
+            if !kind.staticAcquires.isEmpty, let named = Self.staticCallee(call, locals: locals),
+                kind.staticAcquires.contains(named)
+            {
+                return index
+            }
+            if let types = kind.methodAcquires[call.last], let receiver = Self.simpleName(call.base),
+                isCatalogType(receiver, types)
+            {
+                return index
+            }
+            guard kind.acquire.contains(call.callee) else { continue }
             if isLocalMethod(call)
                 || (call.base.isEmpty && (locals.contains(call.callee) || properties.contains(call.callee)))
                 || call.arguments.count < (Self.minimumArguments[call.last] ?? 0)
@@ -420,10 +548,18 @@ struct ResourceRule {
     /// The name a paired call makes held and its kind: the receiver of `x.begin()`, or the first argument of
     /// `lock(x, …)`, when it is a simple name (`self.` dropped). Nil for anything else, which no release could match.
     fileprivate func pairedAcquisition(of call: CallSite) -> (name: String, kind: Int)? {
+        guard acquiringNames.contains(call.last) else { return nil }
         for (index, kind) in kinds.enumerated() {
             switch kind.holds {
             case .result:
                 continue
+            case .receiver where !kind.methodAcquires.isEmpty:
+                // A catalog member: the receiver's type must be the one the catalog names.
+                guard let types = kind.methodAcquires[call.last], let receiver = Self.simpleName(call.base),
+                    isCatalogType(receiver, types)
+                else { continue }
+                if kind.requiresLocalHolder, !scope.typedLocals.contains(receiver) { continue }
+                return (receiver, index)
             case .receiver:
                 guard kind.acquire.contains(call.last), !call.base.isEmpty else { continue }
                 let receiver = Self.simpleName(call.base)
@@ -431,12 +567,38 @@ struct ResourceRule {
                 return (receiver, index)
             case .firstArgument:
                 guard kind.acquire.contains(call.callee), let first = call.arguments.first,
+                    call.arguments.count >= (Self.minimumArguments[call.last] ?? 0), !isLocalMethod(call),
                     let name = SyntaxFacts.bareName(Self.unwrapped(first.expression))
                 else { continue }
                 return (name, index)
             }
         }
         return nil
+    }
+
+    /// Whether the source states `name`'s type, and it is one of `types` or conforms to one the catalog lists.
+    private func isCatalogType(_ name: String, _ types: Set<String>) -> Bool {
+        guard let type = scope.type(of: name) else { return false }
+        let simple = String(TypeScope.lastComponent(type))
+        return types.contains { Catalog.type(simple, matches: $0) }
+    }
+
+    /// `Type.name` for a call of a static member on a type the call names (`UnsafeMutableBufferPointer<UInt8>.allocate`
+    /// as `UnsafeMutableBufferPointer.allocate`), nil for anything else.
+    static func staticCallee(_ call: CallSite, locals: Set<String>) -> String? {
+        guard let member = call.node.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base
+        else { return nil }
+        // A type is named by a reference, a generic one, or a module-qualified one: anything else (a call of a chain)
+        // is a value, and is not read as text, which would cost the chain's length for every link.
+        let named = base.as(GenericSpecializationExprSyntax.self)?.expression ?? base
+        guard
+            named.is(DeclReferenceExprSyntax.self)
+                || named.as(MemberAccessExprSyntax.self)?.base?.is(DeclReferenceExprSyntax.self) == true,
+            let type = TypeScope.normalized(base.trimmedDescription)
+        else { return nil }
+        let simple = TypeScope.lastComponent(type)
+        guard simple.first?.isUppercase == true, !locals.contains(String(simple)) else { return nil }
+        return simple + "." + member.declName.baseName.text
     }
 
     /// `x`, or `self.x` as `x`; nil for a dotted path through another value.
@@ -460,8 +622,92 @@ struct ResourceRule {
 
     /// The kind of handle `expression` produces, when it is, or contains in a closure it runs, an acquiring call.
     fileprivate func acquiredKindOfExpression(_ expression: ExprSyntax) -> Int? {
-        for call in CallFinder.calls(in: expression) {
+        for call in CallFinder.calls(in: expression) where Self.isValue(call.node, of: expression) {
             if let kind = acquiredKind(of: call) { return kind }
+        }
+        return nil
+    }
+
+    /// Whether a `let` or `var` of `name` is in scope at `node`: declared earlier in a block that encloses it. A
+    /// declaration in another clause of an `#if` is not, so there the name is the member of the same name.
+    static func declaresLocal(_ name: String, before node: Syntax) -> Bool {
+        var current = node
+        while let parent = current.parent {
+            if let list = parent.as(CodeBlockItemListSyntax.self) {
+                for item in list {
+                    if item.position >= current.position { break }
+                    guard case .decl(let declaration) = item.item,
+                        let variable = declaration.as(VariableDeclSyntax.self)
+                    else { continue }
+                    if variable.bindings.contains(where: {
+                        $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name
+                    }) {
+                        return true
+                    }
+                }
+            }
+            if parent.is(FunctionDeclSyntax.self) || parent.is(ClosureExprSyntax.self)
+                || parent.is(InitializerDeclSyntax.self) || parent.is(AccessorDeclSyntax.self)
+            {
+                return false
+            }
+            current = parent
+        }
+        return false
+    }
+
+    /// Whether the call's result is the value `root` produces: `root` itself behind `try`, `await`, `!` or a branch of
+    /// a ternary, or what a closure `root` runs returns (`try path.withCString { open($0, O_RDONLY) }`). A call whose
+    /// result is an argument, a local of a closure or a statement of its own is not (`let manager = Manager(begin: {
+    /// let id = app.beginBackgroundTask(…) … })` binds a manager).
+    static func isValue(_ call: FunctionCallExprSyntax, of root: ExprSyntax) -> Bool {
+        var current = Syntax(call)
+        while current.id != root.id {
+            guard let parent = current.parent else { return false }
+            if parent.is(TryExprSyntax.self) || parent.is(AwaitExprSyntax.self) || parent.is(ForceUnwrapExprSyntax.self)
+                || parent.is(TernaryExprSyntax.self)
+            {
+                current = parent
+            } else if let list = parent.as(ExprListSyntax.self),
+                let sequence = list.parent?.as(SequenceExprSyntax.self),
+                list.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) }),
+                list.first?.id != current.id
+            {
+                // `watch ? open(path, O_RDONLY) : -1`, as parsed: a branch, not the condition.
+                current = Syntax(sequence)
+            } else if parent.is(ReturnStmtSyntax.self) {
+                guard let closure = enclosingClosure(of: parent) else { return false }
+                current = Syntax(closure)
+            } else if let item = parent.as(CodeBlockItemSyntax.self),
+                let list = item.parent?.as(CodeBlockItemListSyntax.self),
+                list.count == 1, let closure = list.parent?.as(ClosureExprSyntax.self)
+            {
+                // A closure of one expression returns it.
+                current = Syntax(closure)
+            } else if current.is(ClosureExprSyntax.self), let ran = parent.as(FunctionCallExprSyntax.self) {
+                current = Syntax(ran)
+            } else if current.is(ClosureExprSyntax.self), parent.is(LabeledExprSyntax.self),
+                let ran = parent.parent?.parent?.as(FunctionCallExprSyntax.self)
+            {
+                current = Syntax(ran)
+            } else {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// The closure a `return` leaves, nil when it leaves a function.
+    private static func enclosingClosure(of node: Syntax) -> ClosureExprSyntax? {
+        var current = node.parent
+        while let candidate = current {
+            if let closure = candidate.as(ClosureExprSyntax.self) { return closure }
+            if candidate.is(FunctionDeclSyntax.self) || candidate.is(AccessorDeclSyntax.self)
+                || candidate.is(InitializerDeclSyntax.self)
+            {
+                return nil
+            }
+            current = candidate.parent
         }
         return nil
     }
@@ -490,12 +736,14 @@ struct ResourceRule {
             let elements = Array(node.elements)
             if elements.count >= 3, elements[1].is(AssignmentExprSyntax.self),
                 let name = SyntaxFacts.bareName(elements[0]), rule.locals.contains(name),
+                ResourceRule.declaresLocal(name, before: Syntax(node)),
                 !Self.isOptionalTry(elements[2]),
                 let kind = rule.acquiredKindOfExpression(elements[2])
             {
                 found.append(Acquisition(name: name, kind: kind, viaBinding: false))
             }
-            return .skipChildren
+            // `_ = x.begin()` discards the result of a pair's acquisition: visited, as a statement call would be.
+            return elements.first?.is(DiscardAssignmentExprSyntax.self) == true ? .visitChildren : .skipChildren
         }
 
         override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
@@ -513,8 +761,18 @@ struct ResourceRule {
             while let parent = current.parent, parent.is(TryExprSyntax.self) || parent.is(AwaitExprSyntax.self) {
                 current = parent
             }
-            return current.parent?.is(CodeBlockItemSyntax.self) == true
+            if current.parent?.is(CodeBlockItemSyntax.self) == true
                 || current.parent?.is(ExpressionStmtSyntax.self) == true
+            {
+                return true
+            }
+            // `_ = url.startAccessingSecurityScopedResource()`: the result is discarded as plainly.
+            guard let list = current.parent?.as(ExprListSyntax.self),
+                let sequence = list.parent?.as(SequenceExprSyntax.self),
+                list.count == 3, list.first?.is(DiscardAssignmentExprSyntax.self) == true,
+                list.last.map(Syntax.init) == current
+            else { return false }
+            return sequence.parent?.is(CodeBlockItemSyntax.self) == true
         }
 
         /// `try?` makes the result optional, which this rule follows only through a binding.
@@ -620,7 +878,9 @@ final class UseClassifier: SyntaxVisitor {
             if let receiver = ResourceRule.simpleName(call.base) { transferred.insert(receiver) }
             if !ResourceRule.isNonOwning(call.last) {
                 for argument in call.arguments {
-                    if let name = SyntaxFacts.bareName(argument.expression) { transferred.insert(name) }
+                    if let name = SyntaxFacts.bareName(argument.expression) ?? Self.projected(argument.expression) {
+                        transferred.insert(name)
+                    }
                 }
             }
         }
@@ -643,9 +903,28 @@ final class UseClassifier: SyntaxVisitor {
         return .visitChildren
     }
 
+    /// The value a projection is read from: `buffer` of `buffer.baseAddress!` passed to `Data(bytesNoCopy:…)`.
+    static func projected(_ expression: ExprSyntax) -> String? {
+        var current = expression
+        while true {
+            if let forced = current.as(ForceUnwrapExprSyntax.self) {
+                current = forced.expression
+            } else if let optional = current.as(OptionalChainingExprSyntax.self) {
+                current = optional.expression
+            } else if let member = current.as(MemberAccessExprSyntax.self), let base = member.base {
+                guard let name = SyntaxFacts.bareName(base) else { current = base; continue }
+                return name
+            } else {
+                return nil
+            }
+        }
+    }
+
     /// A bare identifier, or a tuple of them, stored or returned.
     private func handOn(_ expression: ExprSyntax) {
-        let value = SyntaxFacts.stripped(expression)
+        var value = SyntaxFacts.stripped(expression)
+        // `return bytes!` hands on what `bytes` holds.
+        while let forced = value.as(ForceUnwrapExprSyntax.self) { value = SyntaxFacts.stripped(forced.expression) }
         if let name = SyntaxFacts.bareName(value) {
             transferred.insert(name)
         } else if let tuple = value.as(TupleExprSyntax.self) {
@@ -673,4 +952,38 @@ private final class VariableNames: SyntaxVisitor {
 
     override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+}
+
+/// Where a function's body ends a pair, by the name it ends it on, closures included.
+struct ReleaseSites {
+    struct Site {
+        let offset: Int
+        let inClosure: Bool
+    }
+
+    private(set) var sites: [String: [Site]] = [:]
+
+    init(kinds: [ResourceRule.Kind], statements: CodeBlockItemListSyntax) {
+        let callees = Set(kinds.flatMap(\.release))
+        let methods = Set(kinds.flatMap(\.releaseMethods))
+        for call in CallFinder.calls(in: statements) {
+            var names: [String] = []
+            if callees.contains(call.callee), let first = call.arguments.first,
+                let name = SyntaxFacts.bareName(ResourceRule.unwrapped(first.expression))
+            {
+                names.append(name)
+            } else if methods.contains(call.last), let receiver = ResourceRule.simpleName(call.base) {
+                names.append(receiver)
+            }
+            guard !names.isEmpty else { continue }
+            var inClosure = false
+            var current = call.node.parent
+            while let node = current, node.id != statements.id {
+                if node.is(ClosureExprSyntax.self) { inClosure = true; break }
+                current = node.parent
+            }
+            let site = Site(offset: call.node.positionAfterSkippingLeadingTrivia.utf8Offset, inClosure: inClosure)
+            for name in names { sites[name, default: []].append(site) }
+        }
+    }
 }

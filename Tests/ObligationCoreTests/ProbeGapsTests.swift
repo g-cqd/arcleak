@@ -56,7 +56,7 @@ import Testing
 
     @Test func `a device locked through an optional receiver and left locked on a return is reported`() throws {
         let source = """
-            func torch() throws {
+            func torch(device: AVCaptureDevice?) throws {
                 try device?.lockForConfiguration()
                 if session.isRunning { return }
                 device?.unlockForConfiguration()
@@ -68,7 +68,7 @@ import Testing
 
     @Test func `a device locked through an optional receiver and released on every path is fine`() {
         let source = """
-            func torch() throws {
+            func torch(device: AVCaptureDevice?) throws {
                 try device?.lockForConfiguration()
                 defer { device?.unlockForConfiguration() }
                 try mayThrow()
