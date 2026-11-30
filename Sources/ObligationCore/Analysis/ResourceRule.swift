@@ -19,6 +19,8 @@ struct ResourceRule {
         let acquireByName: [String: [Acquirer]]
         let release: Set<String>
         let releaseMethods: Set<String>
+        /// Method names that release a handle passed as an argument (`application.endBackgroundTask(task)`).
+        var releaseArgumentMethods: Set<String> = []
         let holds: Configuration.Resource.Holds
         /// Methods that acquire, with the catalog types whose values they acquire on: a call matches only on a receiver
         /// whose type the source states and the catalog lists. Empty for a configured resource, matched by name.
@@ -139,12 +141,15 @@ struct ResourceRule {
         }
         var release: Set<String> = []
         var releaseMethods: Set<String> = []
+        var releaseArgumentMethods: Set<String> = []
         for symbol in lifetime.release {
             if symbol.type == nil {
                 release.formUnion(spellings(symbol.name))
                 releaseMethods.insert(symbol.name)
             } else if symbol.isStatic {
                 release.insert(symbol.type! + "." + symbol.name)
+            } else if case .argument = lifetime.released {
+                releaseArgumentMethods.insert(symbol.name)
             } else {
                 releaseMethods.insert(symbol.name)
             }
@@ -155,6 +160,7 @@ struct ResourceRule {
             acquireByName: [:],
             release: release,
             releaseMethods: releaseMethods,
+            releaseArgumentMethods: releaseArgumentMethods,
             holds: holds
         )
         kind.methodAcquires = methods
@@ -853,18 +859,20 @@ struct ResourceRule {
 final class UseClassifier: SyntaxVisitor {
     private let releaseCallees: Set<String>
     private let releaseMethods: Set<String>
+    private let releaseArgumentMethods: Set<String>
     private(set) var released: Set<String> = []
     private(set) var transferred: Set<String> = []
 
     fileprivate init(kinds: [ResourceRule.Kind]) {
         releaseCallees = Set(kinds.flatMap(\.release))
         releaseMethods = Set(kinds.flatMap(\.releaseMethods))
+        releaseArgumentMethods = Set(kinds.flatMap(\.releaseArgumentMethods))
         super.init(viewMode: .sourceAccurate)
     }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         let call = CallSite(node: node)
-        if releaseCallees.contains(call.callee) {
+        if releaseCallees.contains(call.callee) || releaseArgumentMethods.contains(call.last) {
             for argument in call.arguments {
                 if let name = SyntaxFacts.bareName(ResourceRule.unwrapped(argument.expression)) {
                     released.insert(name)

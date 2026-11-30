@@ -274,4 +274,75 @@ import Testing
             ).isEmpty
         )
     }
+
+    @Test func `a local dispatch group entered and left only on the success path`() {
+        let leaky = leaks(
+            """
+            func run(_ work: () throws -> Void) rethrows {
+                let group = DispatchGroup()
+                group.enter()
+                try work()
+                group.leave()
+            }
+            """
+        )
+        #expect(leaky.map(\.line) == [3])
+        let balanced = leaks(
+            """
+            func run(_ work: () throws -> Void) rethrows {
+                let group = DispatchGroup()
+                group.enter()
+                defer { group.leave() }
+                try work()
+            }
+            """
+        )
+        #expect(balanced.isEmpty)
+    }
+
+    @Test func `a retained unmanaged handle released only on the success path`() {
+        let leaky = leaks(
+            """
+            func run(_ box: AnyObject, _ work: () throws -> Void) rethrows {
+                let handle = Unmanaged.passRetained(box)
+                try work()
+                handle.release()
+            }
+            """
+        )
+        #expect(leaky.map(\.line) == [2])
+        let balanced = leaks(
+            """
+            func run(_ box: AnyObject, _ work: () throws -> Void) rethrows {
+                let handle = Unmanaged.passRetained(box)
+                defer { handle.release() }
+                try work()
+            }
+            """
+        )
+        #expect(balanced.isEmpty)
+    }
+
+    @Test func `a background task begun and ended only on the success path`() {
+        let leaky = leaks(
+            """
+            func run(_ application: UIApplication, _ work: () throws -> Void) rethrows {
+                let task = application.beginBackgroundTask(withName: "sync", expirationHandler: nil)
+                try work()
+                application.endBackgroundTask(task)
+            }
+            """
+        )
+        #expect(leaky.map(\.line) == [2])
+        let balanced = leaks(
+            """
+            func run(_ application: UIApplication, _ work: () throws -> Void) rethrows {
+                let task = application.beginBackgroundTask(withName: "sync", expirationHandler: nil)
+                defer { application.endBackgroundTask(task) }
+                try work()
+            }
+            """
+        )
+        #expect(balanced.isEmpty)
+    }
 }
