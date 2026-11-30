@@ -22,4 +22,19 @@ final class AssociatedBagHolder {
             .store(in: &bag)
         return bag
     }
+
+    /// Regression: a reactive contract (`start(next:)` / `subscribe`) or `Task` appended into a local bag must not
+    /// leave a dangling `apiCalls` index in `localBagStores` when no `APICallFact` is appended.
+    func localBagWithTaskAndReactiveAppend(_ signal: AnyObject) {
+        var tasks: [Task<Void, Never>] = []
+        tasks.append(Task { _ = self })
+        _ = tasks.count
+
+        var disposables: [Any] = []
+        _ = signal
+        _ = disposables
+        func start(next: () -> Void) -> Int { next(); return 0 }
+        disposables.append(start(next: {}))
+        _ = disposables.count
+    }
 }

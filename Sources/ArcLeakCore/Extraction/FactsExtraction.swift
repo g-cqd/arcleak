@@ -126,14 +126,21 @@ final class FactsExtractor: SyntaxVisitor {
         /// Dispatch-source handler calls made on a local, by index in `apiCalls`: they become calls on a member of self
         /// when the local is stored there.
         var receiverLocals: [(callIndex: Int, name: String)] = []
+        /// How many times each local bag name was passed to `store(in:)` / `append(_:)` / `insert(_:)` for a
+        /// recorded `apiCalls` or `taskSpawns` entry.
+        var localBagStoreCounts: [String: Int] = [:]
+        /// Bare `_ = name` discards outside `defer`: silences an unused-variable warning without escaping the bag.
+        var localWildcardDiscards: [String: Int] = [:]
+        /// Local bag name recorded by the most recent `classifyLocalStore` at `delta <= 0`, consumed by
+        /// `appendAPICall` so indices always match `apiCalls` (never out-of-bounds when a reactive contract returns
+        /// `nil` or a `Task` spawn stores into a local bag).
+        var pendingLocalBagStoreName: String?
         /// `store(in: &local)` call indices in `apiCalls` paired with the local bag name: if `local` is referenced
         /// outside its `store(in:)` calls (returned, passed to `objc_setAssociatedObject`, stored into a property),
         /// the bag escapes the scope and the tokens do not die at scope end.
         var localBagStores: [(callIndex: Int, name: String)] = []
-        /// How many times each local bag name was passed to `store(in:)` / `disposed(by:)`.
-        var localBagStoreCounts: [String: Int] = [:]
-        /// Bare `_ = name` discards outside `defer`: silences an unused-variable warning without escaping the bag.
-        var localWildcardDiscards: [String: Int] = [:]
+        /// Matching `taskSpawns` indices stored into a local bag.
+        var localBagTaskStores: [(spawnIndex: Int, name: String)] = []
     }
 
     /// Closure-nesting depth below the current method body.
@@ -354,13 +361,24 @@ final class FactsExtractor: SyntaxVisitor {
 
         // A local collection used only in `.store(in: &bag)` (and bare `_ = bag` silencers) dies at scope end; any
         // other reference to `bag` (return, `objc_setAssociatedObject`, assignment to self) means the bag escapes.
-        for (index, name) in context.localBagStores {
+        func localBagEscapes(_ name: String) -> Bool {
             let totalUses = context.localUses[name, default: 0]
             let storeUses = context.localBagStoreCounts[name, default: 0]
             let discards = context.localWildcardDiscards[name, default: 0]
-            if totalUses > storeUses + discards {
-                context.apiCalls[index] = context.apiCalls[index].withConsumption(.storedToLocalEscaping(name))
-            }
+            return totalUses > storeUses + discards
+        }
+        for (index, name) in context.localBagStores where localBagEscapes(name) {
+            context.apiCalls[index] = context.apiCalls[index].withConsumption(.storedToLocalEscaping(name))
+        }
+        for (index, name) in context.localBagTaskStores where localBagEscapes(name) {
+            let spawn = context.taskSpawns[index]
+            context.taskSpawns[index] = TaskSpawnFact(
+                position: spawn.position,
+                selfCapture: spawn.selfCapture,
+                hasNonterminatingBody: spawn.hasNonterminatingBody,
+                consumption: .storedToLocalEscaping(name),
+                bodyAwaits: spawn.bodyAwaits
+            )
         }
 
         let key = typeStack.last ?? Self.fileScopeKey
@@ -650,6 +668,7 @@ final class FactsExtractor: SyntaxVisitor {
             appendTaskSpawn(spawn)
             return .visitChildren
         }
+        if !methodStack.isEmpty { methodStack[methodStack.count - 1].pendingLocalBagStoreName = nil }
         if let call = matchKnowledgeBase(node) ?? matchUserContract(node)
             ?? matchInferredTokenFactory(node)
         {
@@ -664,6 +683,7 @@ final class FactsExtractor: SyntaxVisitor {
                 )
             }
         }
+        if !methodStack.isEmpty { methodStack[methodStack.count - 1].pendingLocalBagStoreName = nil }
         if let store = matchUnconditionalContinuationStore(node) { appendAPICall(store) }
         return .visitChildren
     }
@@ -1619,9 +1639,7 @@ final class FactsExtractor: SyntaxVisitor {
         }
         let delta = closureDepth - declarationDepth
         if delta <= 0 {
-            let idx = methodStack[methodStack.count - 1].apiCalls.count
-            methodStack[methodStack.count - 1].localBagStores.append((idx, name))
-            methodStack[methodStack.count - 1].localBagStoreCounts[name, default: 0] += 1
+            methodStack[methodStack.count - 1].pendingLocalBagStoreName = name
             return .chainedStoreIn(memberOfSelf: false)
         }
         let hops = enclosingClosures(of: Syntax(tokenCall), count: delta)
@@ -1871,7 +1889,14 @@ final class FactsExtractor: SyntaxVisitor {
             collected[typeStack.last ?? Self.fileScopeKey, default: CollectedFacts()]
                 .apiCalls.append(fact)
         } else {
-            methodStack[methodStack.count - 1].apiCalls.append(fact)
+            let top = methodStack.count - 1
+            let idx = methodStack[top].apiCalls.count
+            methodStack[top].apiCalls.append(fact)
+            if let bagName = methodStack[top].pendingLocalBagStoreName {
+                methodStack[top].pendingLocalBagStoreName = nil
+                methodStack[top].localBagStores.append((idx, bagName))
+                methodStack[top].localBagStoreCounts[bagName, default: 0] += 1
+            }
         }
     }
 
@@ -1880,7 +1905,14 @@ final class FactsExtractor: SyntaxVisitor {
             collected[typeStack.last ?? Self.fileScopeKey, default: CollectedFacts()]
                 .taskSpawns.append(fact)
         } else {
-            methodStack[methodStack.count - 1].taskSpawns.append(fact)
+            let top = methodStack.count - 1
+            let idx = methodStack[top].taskSpawns.count
+            methodStack[top].taskSpawns.append(fact)
+            if let bagName = methodStack[top].pendingLocalBagStoreName {
+                methodStack[top].pendingLocalBagStoreName = nil
+                methodStack[top].localBagTaskStores.append((idx, bagName))
+                methodStack[top].localBagStoreCounts[bagName, default: 0] += 1
+            }
         }
     }
 }
