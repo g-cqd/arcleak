@@ -55,7 +55,7 @@ It also runs as a SwiftPM build-tool plugin, as a GitHub Action, and as an LSP s
 
 arcleak is one of a family of analyzers with the same options and reports:
 [deadwood](https://github.com/g-cqd/deadwood) (unused code), [dolly](https://github.com/g-cqd/dolly) (duplicated code),
-[fcheck](https://github.com/g-cqd/fcheck) and [modeler](https://github.com/g-cqd/modeler).
+[fcheck](https://github.com/g-cqd/fcheck) (models and proof citations).
 
 [MIT](LICENSE)
 

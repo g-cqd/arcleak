@@ -68,7 +68,7 @@ Analyze Swift files or directories (default: current directory).
 
 `arcleak analyze [<options>] [<paths> ...]`
 
-Shared groups: Input (`--config`, `--exclude-path`, `--include-regions`, `--exclude-regions`, `--define`, `--only`, `--only-from`), Output (`--format`, `--relative-to`, `--strict`, `--baseline`, `--write-baseline`, `--report-new-since`, `--verbose`, `--quiet`, `--timings`), Rules (`--rules`), Cache (`--cache-path`, `--no-cache`) ([shared options](#shared-options)).
+Shared groups: Input (`--config`, `--exclude-path`, `--include-regions`, `--exclude-regions`, `--define`, `--only`, `--only-from`), Output (`--format`, `--relative-to`, `--strict`, `--baseline`, `--write-baseline`, `--report-new-since`, `--verbose`, `--quiet`, `--timings`), Rules (`--rules`), Cache (`--cache-path`, `--no-cache`), Index Store (`--index-store`, `--index-store-path`, `--index-store-build`, `--identity`) ([shared options](#shared-options)).
 
 | Index Store | Default | What it does |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ Check Swift files or directories (default: the current directory).
 
 `arcleak obligations analyze [<options>] [<paths> ...]`
 
-Shared groups: Input (`--config`, `--exclude-path`, `--include-regions`, `--exclude-regions`, `--define`, `--only`, `--only-from`), Output (`--format`, `--relative-to`, `--strict`, `--baseline`, `--write-baseline`, `--report-new-since`, `--verbose`, `--quiet`, `--timings`), Rules (`--rules`), Cache (`--cache-path`, `--no-cache`) ([shared options](#shared-options)).
+Shared groups: Input (`--config`, `--exclude-path`, `--include-regions`, `--exclude-regions`, `--define`, `--only`, `--only-from`), Output (`--format`, `--relative-to`, `--strict`, `--baseline`, `--write-baseline`, `--report-new-since`, `--verbose`, `--quiet`, `--timings`), Rules (`--rules`), Cache (`--cache-path`, `--no-cache`), Index Store (`--index-store`, `--index-store-path`, `--index-store-build`, `--identity`) ([shared options](#shared-options)).
 
 
 ## `arcleak obligations rules`

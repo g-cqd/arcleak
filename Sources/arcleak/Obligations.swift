@@ -41,6 +41,7 @@ struct ObligationsAnalyze: AsyncParsableCommand {
     @OptionGroup(title: OptionGroupTitle.output) var output: OutputOptions
     @OptionGroup(title: OptionGroupTitle.rules) var rules: RuleOptions
     @OptionGroup(title: OptionGroupTitle.cache) var cache: CacheOptions
+    @OptionGroup(title: OptionGroupTitle.index) var index: IndexOptions
 
     func validate() throws {
         // Without a scope every finding is already reported, so there is nothing to promote (ADR-0028).
@@ -50,6 +51,17 @@ struct ObligationsAnalyze: AsyncParsableCommand {
     }
 
     func run() async throws {
+        if index.required {
+            write(
+                IndexOptions.missingIndex(
+                    ToolInfo.name,
+                    reason: "arcleak obligations does not yet read the index store"
+                )
+                    + "\n",
+                to: .standardError
+            )
+            throw ExitCode(ExitStatus.badConfiguration.rawValue)
+        }
         for deprecation in input.deprecations { note(deprecation.message(tool: ToolInfo.name)) }
         // Read before the analysis, so a bad path fails with 78 without the analysis cost.
         let newSince = try output.reportNewSince.map { path in try loadBaseline(path) }
