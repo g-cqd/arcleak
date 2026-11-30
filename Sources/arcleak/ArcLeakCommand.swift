@@ -118,6 +118,11 @@ struct Analyze: AsyncParsableCommand {
 
         let resolved = await resolveIndex(files: files, configuration: configuration)
         let index = resolved?.index
+        // `--identity index` asks for proof from the index store: without one the run stops, not falls back.
+        if self.index.required, index == nil {
+            standardError.write(Data((IndexOptions.missingIndex("arcleak", reason: resolved?.note) + "\n").utf8))
+            throw ExitCode(ExitStatus.badConfiguration.rawValue)
+        }
 
         let reportScope = try resolveReportScope()
         // A non-empty scope that intersects zero corpus files is almost always a
