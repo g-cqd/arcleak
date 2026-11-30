@@ -148,7 +148,10 @@ struct ResourceRule {
                 releaseMethods.insert(symbol.name)
             } else if symbol.isStatic {
                 release.insert(symbol.type! + "." + symbol.name)
-            } else if case .argument = lifetime.released {
+            } else if case .argument = lifetime.released, symbol.labels != [] {
+                // Only methods that actually take an argument (e.g. `UIApplication.endBackgroundTask(_:)`); a zero-arg
+                // method like `FileDescriptor.close()` releases its receiver even when the lifetime's primary release
+                // (`close(fd)`) releases argument 0.
                 releaseArgumentMethods.insert(symbol.name)
             } else {
                 releaseMethods.insert(symbol.name)
