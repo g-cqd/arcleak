@@ -126,6 +126,14 @@ final class FactsExtractor: SyntaxVisitor {
         /// Dispatch-source handler calls made on a local, by index in `apiCalls`: they become calls on a member of self
         /// when the local is stored there.
         var receiverLocals: [(callIndex: Int, name: String)] = []
+        /// `store(in: &local)` call indices in `apiCalls` paired with the local bag name: if `local` is referenced
+        /// outside its `store(in:)` calls (returned, passed to `objc_setAssociatedObject`, stored into a property),
+        /// the bag escapes the scope and the tokens do not die at scope end.
+        var localBagStores: [(callIndex: Int, name: String)] = []
+        /// How many times each local bag name was passed to `store(in:)` / `disposed(by:)`.
+        var localBagStoreCounts: [String: Int] = [:]
+        /// Bare `_ = name` discards outside `defer`: silences an unused-variable warning without escaping the bag.
+        var localWildcardDiscards: [String: Int] = [:]
     }
 
     /// Closure-nesting depth below the current method body.
@@ -344,6 +352,17 @@ final class FactsExtractor: SyntaxVisitor {
             return consumption
         }
 
+        // A local collection used only in `.store(in: &bag)` (and bare `_ = bag` silencers) dies at scope end; any
+        // other reference to `bag` (return, `objc_setAssociatedObject`, assignment to self) means the bag escapes.
+        for (index, name) in context.localBagStores {
+            let totalUses = context.localUses[name, default: 0]
+            let storeUses = context.localBagStoreCounts[name, default: 0]
+            let discards = context.localWildcardDiscards[name, default: 0]
+            if totalUses > storeUses + discards {
+                context.apiCalls[index] = context.apiCalls[index].withConsumption(.storedToLocalEscaping(name))
+            }
+        }
+
         let key = typeStack.last ?? Self.fileScopeKey
         for call in context.apiCalls {
             collected[key, default: CollectedFacts()].apiCalls.append(
@@ -391,9 +410,31 @@ final class FactsExtractor: SyntaxVisitor {
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         if !methodStack.isEmpty {
-            methodStack[methodStack.count - 1].localUses[node.baseName.text, default: 0] += 1
+            let name = node.baseName.text
+            methodStack[methodStack.count - 1].localUses[name, default: 0] += 1
+            if Self.isWildcardDiscard(node) {
+                methodStack[methodStack.count - 1].localWildcardDiscards[name, default: 0] += 1
+            }
         }
         return .skipChildren
+    }
+
+    /// True for `_ = x` (a bare discard expression that does not escape `x`).
+    private static func isWildcardDiscard(_ node: DeclReferenceExprSyntax) -> Bool {
+        if let list = node.parent?.as(ExprListSyntax.self),
+            list.count == 3,
+            list.first?.is(DiscardAssignmentExprSyntax.self) == true,
+            list.last?.id == node.id
+        {
+            return true
+        }
+        if let infix = node.parent?.as(InfixOperatorExprSyntax.self),
+            infix.leftOperand.is(DiscardAssignmentExprSyntax.self),
+            infix.rightOperand.id == node.id
+        {
+            return true
+        }
+        return false
     }
 
     // MARK: - Stored-property closures (`lazy var x = { … }`)
@@ -1577,7 +1618,12 @@ final class FactsExtractor: SyntaxVisitor {
             return .other
         }
         let delta = closureDepth - declarationDepth
-        if delta <= 0 { return .chainedStoreIn(memberOfSelf: false) }
+        if delta <= 0 {
+            let idx = methodStack[methodStack.count - 1].apiCalls.count
+            methodStack[methodStack.count - 1].localBagStores.append((idx, name))
+            methodStack[methodStack.count - 1].localBagStoreCounts[name, default: 0] += 1
+            return .chainedStoreIn(memberOfSelf: false)
+        }
         let hops = enclosingClosures(of: Syntax(tokenCall), count: delta)
         if hops.count == delta, hops.allSatisfy(Self.isNonEscapingContext) {
             return .chainedStoreIn(memberOfSelf: false)

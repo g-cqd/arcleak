@@ -1,7 +1,7 @@
 {
-  "analyzedFileCount": 74,
+  "analyzedFileCount": 75,
   "cacheHits": 0,
-  "cacheMisses": 73,
+  "cacheMisses": 74,
   "degradedFiles": [
     {
       "detail": "not valid UTF-8",
