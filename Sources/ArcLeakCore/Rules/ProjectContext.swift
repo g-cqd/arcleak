@@ -34,6 +34,9 @@ enum ProjectContext {
         if region.contains(.preview), !regionSelection.isIncluded(.preview) {
             return previewReason
         }
+        if regionSelection.isExcluded(region) {
+            return "excluded region (--exclude-regions \(region.intersection(regionSelection.exclude).names))"
+        }
         return nil
     }
 

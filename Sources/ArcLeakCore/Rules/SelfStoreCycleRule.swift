@@ -84,6 +84,10 @@ struct SelfStoreCycleRule {
             message =
                 "closure stored in '\(target)' captures self strongly — retain cycle: \(chain)\(suffix)"
         }
+        let valueNote =
+            cycle.valueTypeHops.isEmpty
+            ? ""
+            : " (\(cycle.valueTypeHops.joined(separator: ", ")) is a value type stored inline on the class, so its strong references still keep self alive)"
         return Finding(
             rule: .storedClosureStrongSelf,
             severity: severity,
@@ -91,7 +95,7 @@ struct SelfStoreCycleRule {
             line: location.line,
             column: 1,
             message: message,
-            note: "capture [weak self], or break one strong link along \(chain)"
+            note: "capture [weak self], or break one strong link along \(chain)\(valueNote)"
         )
     }
 
@@ -111,7 +115,11 @@ struct SelfStoreCycleRule {
             column: 1,
             message:
                 "'\(cycle.function)' stores self strongly in '\(cycle.hops.joined(separator: "."))'\(kept) — retain cycle: \(chain)",
-            note: "every property along \(chain) is strong; make the back-reference weak or break it on teardown"
+            note:
+                "every property along \(chain) is strong; make the back-reference weak or break it on teardown"
+                + (cycle.valueTypeHops.isEmpty
+                    ? ""
+                    : " (\(cycle.valueTypeHops.joined(separator: ", ")) is a value type stored inline on the class, so its strong references still keep self alive)")
         )
     }
 }

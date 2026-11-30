@@ -168,4 +168,24 @@ import Testing
             try Configuration(includeRegions: "bogus").regionSelection()
         }
     }
+    @Test("excluding test withholds test findings instead of emitting them")
+    func excludeTestWithholdsFindings() async {
+        let source = """
+            import XCTest
+            final class MyTests: XCTestCase {
+                var onDone: (() -> Void)?
+                func testLeak() {
+                    onDone = { self.tearDown() }
+                }
+            }
+            """
+        let defaultReport = Analyzer().analyze(source: source, path: "Tests/MyTests.swift")
+        #expect(!defaultReport.findings.isEmpty)
+
+        let excluded = Analyzer(configuration: Configuration(excludeRegions: "test"))
+            .analyze(source: source, path: "Tests/MyTests.swift")
+        #expect(excluded.findings.isEmpty)
+        #expect(excluded.suppressed.contains { $0.reason?.contains("excluded region") == true })
+    }
+
 }

@@ -1,4 +1,5 @@
 #if canImport(NaturalLanguage)
+    import AemiKernel
     import Foundation
     public import SemanticEmbedding
 
@@ -138,16 +139,7 @@
 
         static func cosineSimilarity(_ lhs: [Float], _ rhs: [Float]) -> Float {
             guard lhs.count == rhs.count, !lhs.isEmpty else { return 0 }
-            var dot: Float = 0
-            var normLhs: Float = 0
-            var normRhs: Float = 0
-            for index in lhs.indices {
-                dot += lhs[index] * rhs[index]
-                normLhs += lhs[index] * lhs[index]
-                normRhs += rhs[index] * rhs[index]
-            }
-            let denominator = normLhs.squareRoot() * normRhs.squareRoot()
-            return denominator > 0 ? dot / denominator : 0
+            return VectorMath.cosineSimilarity(lhs, rhs)
         }
     }
 #endif

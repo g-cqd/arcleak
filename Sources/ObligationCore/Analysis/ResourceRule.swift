@@ -495,6 +495,32 @@ struct ResourceRule {
         }
     }
 
+    /// Whether `statements` tests `name > 0` or `name <= 0` (the POSIX pitfall where fd 0 is treated as invalid).
+    static func checksStrictlyPositive(_ name: String, in statements: CodeBlockItemListSyntax) -> Bool {
+        final class Finder: SyntaxVisitor {
+            let name: String
+            var found = false
+            init(name: String) {
+                self.name = name
+                super.init(viewMode: .sourceAccurate)
+            }
+            override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+                guard !found else { return .skipChildren }
+                let elements = Array(node.elements)
+                if elements.count == 3, SyntaxFacts.bareName(elements[0]) == name,
+                    let op = elements[1].as(BinaryOperatorExprSyntax.self)?.operator.text,
+                    (op == ">" || op == "<="), ResourceRule.literal(elements[2]) == 0
+                {
+                    found = true
+                }
+                return .visitChildren
+            }
+        }
+        let finder = Finder(name: name)
+        finder.walk(statements)
+        return finder.found
+    }
+
     /// How Swift code writes mmap's failure result.
     static let mapFailed: Set<String> = [
         "MAP_FAILED", "UnsafeMutableRawPointer(bitPattern: -1)", "UnsafeMutableRawPointer(bitPattern: -1)!",
@@ -826,17 +852,17 @@ struct ResourceRule {
         default: how = "reaches its end"
         }
         let label = kinds[leaked.kind].label
+        var message: String
         if kinds[leaked.kind].holds != .result {
-            return Finding(
-                rule: .leakOnExit,
-                severity: severity,
-                path: unit.path,
-                line: site.line,
-                column: site.syntax.map(unit.column(of:)) ?? 1,
-                function: unit.name,
-                message: "the \(label) on `\(leaked.name)` begun here is not ended when the function \(how)",
-                witness: steps
-            )
+            message = "the \(label) on `\(leaked.name)` begun here is not ended when the function \(how)"
+        } else {
+            message =
+                "the \(label) `\(leaked.name)` acquired here is not closed, handed on or returned when "
+                + (reassigned ? "it \(how)" : "the function \(how)")
+            if label == "file descriptor", Self.checksStrictlyPositive(leaked.name, in: unit.statements) {
+                message +=
+                    " (note: `\(leaked.name) > 0` misses fd 0, which is a valid POSIX descriptor; check `\(leaked.name) >= 0`)"
+            }
         }
         return Finding(
             rule: .leakOnExit,
@@ -845,9 +871,7 @@ struct ResourceRule {
             line: site.line,
             column: site.syntax.map(unit.column(of:)) ?? 1,
             function: unit.name,
-            message:
-                "the \(label) `\(leaked.name)` acquired here is not closed, handed on or returned when "
-                + (reassigned ? "it \(how)" : "the function \(how)"),
+            message: message,
             witness: steps
         )
     }
