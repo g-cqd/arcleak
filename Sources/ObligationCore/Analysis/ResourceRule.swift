@@ -307,14 +307,21 @@ struct ResourceRule {
                 outcome.findings.append(finding(for: leaked, exit: exit, graph: graph, states: states, unit: unit))
             }
         }
-        // Acquiring into a name that still holds a handle loses the first one (F2); a path to an exit was reported above.
+        // Acquiring into a name that still holds a handle loses the first one (F2); a path to an exit was reported
+        // above. When the same acquisition site re-enters itself along a natural loop back-edge (`fd = open(...)`
+        // inside a `for`/`while` without closing `fd` before the next iteration), `DominatorTree.naturalLoops`
+        // identifies that loop-carried overwrite too.
+        let loopBodies = DominatorTree(graph).naturalLoops(in: graph).values
         for node in graph.nodes where !infos[node.id].acquisitions.isEmpty {
             guard let entry = states[node.id] else { continue }
             let gone = infos[node.id].released.union(infos[node.id].transferred)
+            let inLoop = loopBodies.contains { $0.contains(node.id) }
             for acquisition in infos[node.id].acquisitions
             where !acquisition.viaBinding && kinds[acquisition.kind].holds == .result {
                 for lost in entry.sorted(by: { $0.site < $1.site })
-                where lost.name == acquisition.name && lost.site != node.id && !gone.contains(lost.name)
+                where lost.name == acquisition.name
+                    && (lost.site != node.id || inLoop)
+                    && !gone.contains(lost.name)
                     && reported.insert(lost.site).inserted
                 {
                     outcome.findings.append(

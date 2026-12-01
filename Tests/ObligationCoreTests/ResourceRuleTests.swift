@@ -328,4 +328,38 @@ import Testing
             ).count == 1
         )
     }
+
+    @Test func `reassigning an outer descriptor in a loop without closing previous iteration leaks`() throws {
+        let found = leaks(
+            """
+            func f(_ ps: [String]) {
+                var d: Int32 = -1
+                for p in ps {
+                    d = open(p, O_RDONLY)
+                }
+                if d >= 0 { close(d) }
+            }
+            """
+        )
+        let first = try #require(found.first)
+        #expect(found.count == 1)
+        #expect(first.line == 4 && first.message.contains("reassigned at line 4"), "\(first.message)")
+    }
+
+    @Test func `reassigning an outer descriptor in a loop that closes before reopening is clean`() {
+        #expect(
+            leaks(
+                """
+                func f(_ ps: [String]) {
+                    var d: Int32 = -1
+                    for p in ps {
+                        if d >= 0 { close(d) }
+                        d = open(p, O_RDONLY)
+                    }
+                    if d >= 0 { close(d) }
+                }
+                """
+            ).isEmpty
+        )
+    }
 }
