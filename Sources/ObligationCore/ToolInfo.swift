@@ -7,6 +7,6 @@ public enum ToolInfo {
     /// The machine name: the `tool` of reports and baselines, and the cache's directory, apart from arcleak's own.
     public static let id = "arcleak-obligations"
     public static let cacheName = id
-    public static let version = "0.21.2"
+    public static let version = "0.21.3"
     public static let informationURI = "https://github.com/g-cqd/arcleak/blob/main/docs/obligations.md"
 }

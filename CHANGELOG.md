@@ -3,6 +3,7 @@
 Release history for `arcleak`. Each release has a structured note in [`release-notes/`](release-notes/),
 which is also the body of its GitHub release.
 
+- [`v0.21.3`](release-notes/v0.21.3.md) (2026-12-01) — Refreshes dolly baseline & `THIRD_PARTY_LICENSES.md` after `HeldBitSet` upgrade, and pins `AnalyzerKit` `v0.8.3`.
 - [`v0.21.2`](release-notes/v0.21.2.md) (2026-12-01) — `UInt64` `HeldBitSet` in `ObligationCore` (32.5× dataflow speedup); `AnalyzerKit` `v0.8.2` (`87ebb49`).
 - [`v0.21.1`](release-notes/v0.21.1.md) (2026-12-01) — Detect loop-carried handle reassignment leaks via `ControlFlow.DominatorTree`; repin `AnalyzerKit` v0.8.1 + Aemi ring.
 - [`v0.21.0`](release-notes/v0.21.0.md) (2026-12-01) — Fixes `FactsExtraction` localBagStores crash, warm `CorpusResultCache` (16x faster warm runs), full `AemiJSON`, `solveWithConvergence`, SIMD `LineIndex` in LSP, `AnalyzerKit` v0.8.0.
