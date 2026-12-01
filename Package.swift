@@ -39,7 +39,7 @@ let package = Package(
         .package(url: "https://github.com/g-cqd/Aemi.git", revision: "3086356640a9d5128a5fb460058c84c8ef1e7530"),
         .package(
             url: "https://github.com/g-cqd/AnalyzerKit.git",
-            revision: "aee136848623449d931c378d15bd4c3e3f4ac161"
+            revision: "ee8877c32b6b4d0601f4b033c3f7c133228e179c"
         ),
     ],
     targets: [
@@ -84,6 +84,8 @@ let package = Package(
                 .product(name: "SourceCorpus", package: "AnalyzerKit"),
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
                 .product(name: "SystemPackage", package: "swift-system"),
+
+                .product(name: "AemiJSON", package: "AemiJSON"),
             ],
             swiftSettings: strictSwiftSettings
         ),

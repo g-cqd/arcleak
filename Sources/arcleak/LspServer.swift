@@ -1,3 +1,4 @@
+import AemiJSON
 import ArcLeakCore
 import ProjectModel
 import SourceCorpus
@@ -250,13 +251,13 @@ struct LspServer {
         else { return nil }
 
         guard let body = readExactly(length) else { return nil }
-        return try? JSONDecoder().decode(Incoming.self, from: Data(body))
+        return try? AemiJSON.JSONDecoder().decode(Incoming.self, from: body)
     }
 
     private static func send(_ payload: some Encodable) {
-        guard let data = try? JSONEncoder().encode(payload) else { return }
-        var out = [UInt8]("Content-Length: \(data.count)\r\n\r\n".utf8)
-        out.append(contentsOf: data)
+        guard let bytes = try? AemiJSON.JSONEncoder().encodeToBytes(payload) else { return }
+        var out = [UInt8]("Content-Length: \(bytes.count)\r\n\r\n".utf8)
+        out.append(contentsOf: bytes)
         _ = try? FileDescriptor.standardOutput.writeAll(out)
     }
 

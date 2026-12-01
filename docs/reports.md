@@ -1,7 +1,7 @@
 # Command line and reports
 
 The options, exit codes and report format are shared with the other analyzers; see
-[how the analyzers behave](https://github.com/g-cqd/analyzerkit/blob/main/docs/analyzer-contract.md). This page lists what arcleak adds.
+[how the analyzers behave](https://github.com/g-cqd/AnalyzerKit/blob/main/docs/analyzer-contract.md). This page lists what arcleak adds.
 
 ## Options
 
@@ -13,7 +13,7 @@ The options, exit codes and report format are shared with the other analyzers; s
 | `--baseline FILE`, `--write-baseline FILE` | Drop accepted findings; record the current ones. |
 | `--report-new-since BASELINE` | With `--only`, also report findings outside it that the baseline does not hold. |
 | `--config FILE` | Read this configuration file. |
-| `--cache-path DIR`, `--no-cache` | Move or disable the [cache](https://github.com/g-cqd/analyzerkit/blob/main/docs/analyzer-contract.md#the-facts-cache). |
+| `--cache-path DIR`, `--no-cache` | Move or disable the [cache](https://github.com/g-cqd/AnalyzerKit/blob/main/docs/analyzer-contract.md#the-facts-cache). |
 | `--strict` | Warnings fail the gate too. |
 | `--include-regions`, `--exclude-regions` | `preview`, `debug`, `test`, `mock`, `generated`, `script` or `all`. |
 | `--exclude-path PATTERN` | Skip matching paths; repeatable. |
@@ -29,7 +29,7 @@ Exit `74` also covers a `--fix` result or a `--stamp` that could not be written.
 
 ## The JSON report
 
-The shared keys are in [the contract](https://github.com/g-cqd/analyzerkit/blob/main/docs/analyzer-contract.md#the-json-report). A finding adds:
+The shared keys are in [the contract](https://github.com/g-cqd/AnalyzerKit/blob/main/docs/analyzer-contract.md#the-json-report). A finding adds:
 
 | Key | |
 | --- | --- |

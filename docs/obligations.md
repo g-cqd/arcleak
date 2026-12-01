@@ -13,7 +13,7 @@ arcleak obligations explain replace-not-durable      # the obligation and the us
 ```
 
 The options, baselines, exit codes and reports are those of `arcleak analyze` and the other analyzers
-([the shared contract](https://github.com/g-cqd/analyzerkit/blob/main/docs/analyzer-contract.md)). `arcleak analyze`
+([the shared contract](https://github.com/g-cqd/AnalyzerKit/blob/main/docs/analyzer-contract.md)). `arcleak analyze`
 does not run these checks: run `arcleak obligations` beside it.
 
 ## Rules
@@ -68,7 +68,7 @@ off with `disable`.
 ## Configuration
 
 The obligation checks read arcleak's file, `.arcleak.json`, or an `"arcleak"` section of the shared
-`.swift-analyzers.json` ([how files are found and merged](https://github.com/g-cqd/analyzerkit/blob/main/docs/analyzer-contract.md#configuration)).
+`.swift-analyzers.json` ([how files are found and merged](https://github.com/g-cqd/AnalyzerKit/blob/main/docs/analyzer-contract.md#configuration)).
 Their keys are under `obligations`; the shared keys (`exclude`, `includeRegions`, `excludeRegions`, `defines`) are at
 the top level and apply to `arcleak analyze` too.
 

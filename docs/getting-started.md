@@ -25,7 +25,7 @@ arcleak lsp                       # LSP server on stdio, with an "accept" quick 
 ```
 
 Exit `0` means the gate passed and `1` means findings. `64`, `70`, `74` and `78` mean the run itself broke
-([exit codes](https://github.com/g-cqd/analyzerkit/blob/main/docs/analyzer-contract.md#exit-codes)).
+([exit codes](https://github.com/g-cqd/AnalyzerKit/blob/main/docs/analyzer-contract.md#exit-codes)).
 
 ## Project context
 
@@ -46,7 +46,7 @@ arcleak analyze Sources --write-baseline .arcleak-baseline.json
 arcleak analyze Sources --baseline .arcleak-baseline.json  # only new findings fail
 ```
 
-Baselines match on position; see [baselines](https://github.com/g-cqd/analyzerkit/blob/main/docs/analyzer-contract.md#baselines-and-fingerprints).
+Baselines match on position; see [baselines](https://github.com/g-cqd/AnalyzerKit/blob/main/docs/analyzer-contract.md#baselines-and-fingerprints).
 
 ## Accepting a finding
 
