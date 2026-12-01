@@ -3,6 +3,7 @@
 Release history for `arcleak`. Each release has a structured note in [`release-notes/`](release-notes/),
 which is also the body of its GitHub release.
 
+- [`v0.20.4`](release-notes/v0.20.4.md) (2026-12-01) — Fixes `FactsExtraction` localBagStores crash, adds warm `CorpusResultCache`, migrates all JSON to `AemiJSON`, wires `solveWithConvergence` & SIMD `LineIndex`, pins `g-cqd/Aemi` & `g-cqd/AnalyzerKit`.
 - [`v0.20.3`](release-notes/v0.20.3.md) (2026-12-01) — Fixes `FactsExtraction` localBagStores crash, adds warm `CorpusResultCache`, migrates all JSON to `AemiJSON`, wires `solveWithConvergence` & SIMD `LineIndex`, pins `g-cqd/Aemi` & `g-cqd/AnalyzerKit`.
 - [`v0.20.2`](release-notes/v0.20.2.md) (2026-12-01) — Fixes `FactsExtraction` localBagStores crash, adds warm `CorpusResultCache` for `SelfStoreCycleRule`, wires `solveWithConvergence` & SIMD `LineIndex`, pins `g-cqd/Aemi` & `g-cqd/AnalyzerKit`.
 - [`v0.20.1`](release-notes/v0.20.1.md) (2026-11-30) — Fixes an out-of-bounds crash in `FactsExtractor.popMethod` on local bag appends of `Task` or rejected reactive calls; repins `analyzerkit` (`72ed6f1`).
