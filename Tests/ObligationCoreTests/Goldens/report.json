@@ -53,5 +53,5 @@
   "schemaVersion" : 1,
   "suppressed" : 1,
   "tool" : "arcleak-obligations",
-  "version" : "0.20.2"
+  "version" : "0.20.3"
 }
