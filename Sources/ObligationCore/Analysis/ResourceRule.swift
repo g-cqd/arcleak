@@ -99,22 +99,12 @@ struct ResourceRule {
         }
 
         @inline(__always)
-        mutating func clearMask(_ mask: UInt64) {
-            bits &= ~mask
-        }
-
-        @inline(__always)
         mutating func insertIndex(_ index: Int, held: Held) {
             if index < 64 {
                 bits |= (1 &<< UInt64(index))
             } else {
                 overflow.insert(held)
             }
-        }
-
-        @inline(__always)
-        func containsIndex(_ index: Int, held: Held) -> Bool {
-            index < 64 ? ((bits & (1 &<< UInt64(index))) != 0) : overflow.contains(held)
         }
 
         func materialize(table: [Held]) -> [Held] {
