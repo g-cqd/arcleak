@@ -10,7 +10,7 @@ let package = Package(
     dependencies: [
         .package(path: ".."),
         // The facts cache's location type (CorpusScan); the revision arcleak pins.
-        .package(url: "https://github.com/g-cqd/AnalyzerKit.git", revision: "c442c0fa31e1dfdca98f9f67bb5a85861927cf6f"),
+        .package(url: "https://github.com/g-cqd/AnalyzerKit.git", revision: "c9c444de57ec2c36a5a7f28158e859bcbb379fbf"),
         .package(url: "https://github.com/ordo-one/benchmark", from: "1.38.0"),
     ],
     targets: [
