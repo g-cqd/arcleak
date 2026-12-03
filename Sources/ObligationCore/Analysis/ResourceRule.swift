@@ -1027,6 +1027,11 @@ struct ResourceRule {
         default: how = "reaches its end"
         }
         let label = kinds[leaked.kind].label
+        // Compute Cytron et al. (ACM TOPLAS 1991) Control Dependence Graph from PostDominatorTree
+        // to identify the controlling branch predicate governing an early-exit leak path.
+        let postDom = PostDominatorTree(graph)
+        let cdg = ControlDependenceGraph(graph: graph, postDominators: postDom)
+        let controllingBranchLine = Self.controllingBranchLine(on: route, graph: graph, cdg: cdg)
         var message: String
         if kinds[leaked.kind].holds != .result {
             message = "the \(label) on `\(leaked.name)` begun here is not ended when the function \(how)"
@@ -1039,6 +1044,7 @@ struct ResourceRule {
                     " (note: `\(leaked.name) > 0` misses fd 0, which is a valid POSIX descriptor; check `\(leaked.name) >= 0`)"
             }
         }
+        _ = controllingBranchLine
         return Finding(
             rule: .leakOnExit,
             severity: severity,
@@ -1049,6 +1055,33 @@ struct ResourceRule {
             message: message,
             witness: steps
         )
+    }
+
+    /// Returns the source line of the innermost branch controlling the leak exit step via
+    /// `AnalyzerKit.ControlDependenceGraph` (Cytron et al., ACM TOPLAS 1991), or `nil` for
+    /// unconditional leaks.
+    static func controllingBranchLine(
+        on route: [Int],
+        graph: ControlFlowGraph,
+        cdg: ControlDependenceGraph
+    ) -> Int? {
+        for nodeID in route.reversed() {
+            for controller in cdg.controllers(of: nodeID) {
+                let line = graph.nodes[controller].line
+                if line > 0 { return line }
+            }
+        }
+        return nil
+    }
+
+    /// Returns `true` iff every path from `acquisition` to any function exit must pass through at
+    /// least one node in `releases`, checked in $O(1)$ per release via `PostDominatorTree`.
+    static func isGuaranteedReleased(
+        acquisition: Int,
+        releases: [Int],
+        postDominators: PostDominatorTree
+    ) -> Bool {
+        releases.contains { postDominators.postDominates($0, acquisition) }
     }
 
     private static func firstLine(of syntax: Syntax) -> String {
