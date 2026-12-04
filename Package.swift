@@ -30,16 +30,16 @@ let package = Package(
         ),
         .package(
             url: "https://github.com/g-cqd/AemiJSON.git",
-            revision: "18284aa504600bc8d15a9bc85375d795748d2469"
+            revision: "c8d5988a5964b046c94bb13260d3bfd5402ba334"
         ),
         .package(
             url: "https://github.com/g-cqd/AemiProtobuf.git",
-            revision: "eeb8d43d4b4190582e5160347f97d1a85f4a4c3e"
+            revision: "5939965138e8d7d090020c2733ad6b0e76b14edc"
         ),
-        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "1970ae1670d6f314255cbcb11ad9ce7333ae0e2e"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "6fedd6afa051a1f3fc4d0f1a5ec95e7ea543fd14"),
         .package(
             url: "https://github.com/g-cqd/AnalyzerKit.git",
-            revision: "6197ceda224ab264d63d495e8f72feeeb8ed5326"
+            revision: "0b0371553b39ee38468ef56236e847f35b31faee"
         ),
     ],
     targets: [
