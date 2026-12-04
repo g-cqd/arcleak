@@ -49,6 +49,7 @@ import Testing
         let source = "\u{FEFF}" + line + "\r\n"
         let position = WirePosition(line: 0, character: try Workspace.utf16Column(of: "{ self", in: source) - 1)
         let messages = [
+            Request(id: 1, method: "initialize"),
             Request(
                 method: "textDocument/didOpen",
                 params: .init(textDocument: .init(uri: uri, text: "final class Box {}\n"))
@@ -62,6 +63,7 @@ import Testing
                 method: "textDocument/codeAction",
                 params: .init(textDocument: .init(uri: uri), range: .init(point: position))
             ),
+            Request(id: 3, method: "shutdown"),
             Request(method: "exit"),
         ]
         let replies = try run(messages, in: root)
@@ -71,6 +73,15 @@ import Testing
         #expect(diagnostic.range == WireRange(point: position))
         let insertion = try #require(actions(id: 2, in: replies).first?.edit.changes[uri]?.first)
         #expect(insertion.range == WireRange(point: .init(line: 0, character: 1)))
+    }
+
+    @Test("exit without shutdown ends the server with status 1, and requests before initialize are refused")
+    func lifecycle() throws {
+        let root = try Workspace.make(["Box.swift": "final class Box {}\n"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let replies = try run([Request(id: 1, method: "shutdown"), Request(method: "exit")], in: root, status: 1)
+        let refused = try #require(replies.first)
+        #expect(String(decoding: refused, as: UTF8.self).contains("-32002"))
     }
 
     private struct WirePosition: Codable, Equatable {
@@ -170,7 +181,7 @@ import Testing
         return try decoder.decode(ActionResponse.self, from: response).result
     }
 
-    private func run(_ messages: [Request], in directory: URL) throws -> [Data] {
+    private func run(_ messages: [Request], in directory: URL, status: Int32 = 0) throws -> [Data] {
         let executable = try #require(BuiltTool.executable)
         let input = directory.appending(path: "input")
         let output = directory.appending(path: "output")
@@ -196,7 +207,7 @@ import Testing
         process.standardError = FileHandle.nullDevice
         try process.run()
         process.waitUntilExit()
-        try #require(process.terminationStatus == 0)
+        try #require(process.terminationStatus == status)
 
         let bytes = [UInt8](try Data(contentsOf: output))
         var offset = 0

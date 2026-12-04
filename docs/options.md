@@ -141,7 +141,7 @@ What an obligation rule requires and how to satisfy it.
 
 ## `arcleak lsp`
 
-Run as a minimal LSP server over stdio (diagnostics + deliberate-suppression code actions).
+Run as an LSP server over stdio (diagnostics + deliberate-suppression code actions).
 
 `arcleak lsp`
 

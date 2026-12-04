@@ -1,5 +1,5 @@
 {
-  "originHash" : "27e6a1594aefbce82ca5e98e7fa47250db815b7752c4ea86a6e2c0ff6948ffcd",
+  "originHash" : "b25e1491c21e7939139ff1bfee204a1754b91b61750648dc43324d4d94db3936",
   "pins" : [
     {
       "identity" : "aemi",
@@ -15,6 +15,14 @@
       "location" : "https://github.com/g-cqd/AemiJSON.git",
       "state" : {
         "revision" : "c8d5988a5964b046c94bb13260d3bfd5402ba334"
+      }
+    },
+    {
+      "identity" : "aemilsp",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/g-cqd/AemiLSP.git",
+      "state" : {
+        "revision" : "f99819b4c3fd195e1114e859f634428156148024"
       }
     },
     {

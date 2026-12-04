@@ -11,6 +11,7 @@ carry the same list as a CycloneDX SBOM (`*.sbom.cdx.json`).
 | --- | --- | --- | --- | --- | --- |
 | `aemi` | — | `6fedd6afa051` | yes | MIT | <https://github.com/g-cqd/Aemi.git> |
 | `aemijson` | — | `c8d5988a5964` | yes | MIT | <https://github.com/g-cqd/AemiJSON.git> |
+| `aemilsp` | — | `f99819b4c3fd` | yes | MIT | <https://github.com/g-cqd/AemiLSP.git> |
 | `aemiprotobuf` | — | `5939965138e8` | yes | MIT | <https://github.com/g-cqd/AemiProtobuf.git> |
 | `aemiregex` | — | `bfe329aea0d7` | no | MIT | <https://github.com/g-cqd/AemiRegex.git> |
 | `analyzerkit` | — | `0b0371553b39` | yes | MIT | <https://github.com/g-cqd/AnalyzerKit.git> |

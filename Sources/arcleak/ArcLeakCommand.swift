@@ -1,3 +1,4 @@
+import AemiLSP
 import AnalyzerCLI
 import AnalyzerConfiguration
 import ArcLeakCore
@@ -37,13 +38,14 @@ struct ArcLeakCommand: AsyncParsableCommand {
     )
 }
 
-struct Lsp: ParsableCommand {
+struct Lsp: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Run as a minimal LSP server over stdio (diagnostics + deliberate-suppression code actions)."
+        abstract: "Run as an LSP server over stdio (diagnostics + deliberate-suppression code actions)."
     )
 
-    func run() throws {
-        try LspServer.run()
+    func run() async throws {
+        let code = await ArcLeakLanguageService.server().runStandardStreams()
+        if code != 0 { throw ExitCode(code) }
     }
 }
 
