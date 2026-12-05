@@ -163,6 +163,6 @@ public struct Configuration: AnalyzerToolConfiguration {
     public static let sharedReading = SharedConfiguration.Tool(
         name: ToolInfo.name,
         fileName: ".arcleak.json",
-        keys: ["rules", "defines", "debugBuild", "platforms", "contracts"]
+        keys: ["rules", "debugBuild", "contracts"]
     )
 }
