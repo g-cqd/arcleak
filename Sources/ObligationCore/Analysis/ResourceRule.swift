@@ -1074,16 +1074,6 @@ struct ResourceRule {
         return nil
     }
 
-    /// Returns `true` iff every path from `acquisition` to any function exit must pass through at
-    /// least one node in `releases`, checked in $O(1)$ per release via `PostDominatorTree`.
-    static func isGuaranteedReleased(
-        acquisition: Int,
-        releases: [Int],
-        postDominators: PostDominatorTree
-    ) -> Bool {
-        releases.contains { postDominators.postDominates($0, acquisition) }
-    }
-
     private static func firstLine(of syntax: Syntax) -> String {
         let line = syntax.trimmedDescription.split(separator: "\n", maxSplits: 1).first.map(String.init) ?? ""
         return line.count > 100 ? String(line.prefix(100)) + "…" : line
@@ -1147,6 +1137,7 @@ final class UseClassifier: SyntaxVisitor {
     }
 
     /// The value a projection is read from: `buffer` of `buffer.baseAddress!` passed to `Data(bytesNoCopy:…)`.
+    // @dl:accept -- intentional expression-unwrapping loop distinct from SyntaxFacts.stripped
     static func projected(_ expression: ExprSyntax) -> String? {
         var current = expression
         while true {
@@ -1180,6 +1171,7 @@ final class UseClassifier: SyntaxVisitor {
 private final class VariableNames: SyntaxVisitor {
     private var names: Set<String> = []
 
+    // @dl:accept -- minimal local-variable collector distinct from AssignmentFinder
     static func declared(in syntax: some SyntaxProtocol) -> Set<String> {
         let visitor = VariableNames(viewMode: .sourceAccurate)
         visitor.walk(syntax)

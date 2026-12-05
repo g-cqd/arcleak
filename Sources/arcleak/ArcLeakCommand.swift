@@ -55,6 +55,7 @@ struct Analyze: AsyncParsableCommand {
     )
 
     // analyzerkit's shared option groups (ADR-0019), in order; arcleak's own options after them.
+    // @dl:accept -- ArgumentParser requires each subcommand to declare its shared @OptionGroups directly
     @OptionGroup(title: OptionGroupTitle.input) var input: InputOptions
     @OptionGroup(title: OptionGroupTitle.output) var output: OutputOptions
     @OptionGroup(title: OptionGroupTitle.rules) var rules: RuleOptions

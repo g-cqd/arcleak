@@ -1,5 +1,5 @@
 {
-  "originHash" : "30eb35ee56a3a198c624dfd1077af2bc922bf7691bb957cfc41589e98faa8f83",
+  "originHash" : "28095eaebe69e94b4c4a5f23bbb58d15bc14bcb6a1cabbed136f9cc5993bf5e2",
   "pins" : [
     {
       "identity" : "aemi",
@@ -22,7 +22,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiLSP.git",
       "state" : {
-        "revision" : "b1e9359f23742d306a76051ff0e8d30fbeb5cf61"
+        "revision" : "ee797f8a7b97d12dce7bb4014ac22615d45cb2e7"
       }
     },
     {

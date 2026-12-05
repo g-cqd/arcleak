@@ -37,7 +37,7 @@ let package = Package(
             revision: "f07cd5d552b9d90c58aeaf346735953c66ef92ae"
         ),
         .package(url: "https://github.com/g-cqd/Aemi.git", revision: "bfd74c8ca7d26531f8d71e6c4635c7370009b3ba"),
-        .package(url: "https://github.com/g-cqd/AemiLSP.git", revision: "b1e9359f23742d306a76051ff0e8d30fbeb5cf61"),
+        .package(url: "https://github.com/g-cqd/AemiLSP.git", revision: "ee797f8a7b97d12dce7bb4014ac22615d45cb2e7"),
         .package(
             url: "https://github.com/g-cqd/AnalyzerKit.git",
             revision: "cfe9904f2f0e53f971b41ebc72d0dc1ef13d36e5"
