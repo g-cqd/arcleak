@@ -32,17 +32,17 @@ let package = Package(
         ),
         .package(
             url: "https://github.com/g-cqd/AemiJSON.git",
-            revision: "c8279962315caa365e273f85da512b64ac046e6b"
+            revision: "90e30b91b77934231a1ae14ffe7d379f533a913e"
         ),
         .package(
             url: "https://github.com/g-cqd/AemiProtobuf.git",
-            revision: "6813c56fddf7cd43787bc5e8225fa242f64c91db"
+            revision: "58e64a2a9950f352ef81b392d78506a4d7fb4f88"
         ),
-        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "b86504c0479f3e566490e447febc8d70a621822b"),
-        .package(url: "https://github.com/g-cqd/AemiLSP.git", revision: "d4b0bed101c95d3b75e651a2f851392fc265b4c6"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "3f1a8630486aded74a342b16cd6110d159ea6531"),
+        .package(url: "https://github.com/g-cqd/AemiLSP.git", revision: "c1720643756061fc9088d0bf08af6bac8aac9b67"),
         .package(
             url: "https://github.com/g-cqd/AnalyzerKit.git",
-            revision: "41227dd7142c1f05993f4173dd7b07ff89337a88"
+            revision: "908dcb049474226d25043a7d935ea33e0b59d37e"
         ),
     ],
     targets: [
@@ -133,6 +133,7 @@ let package = Package(
         .testTarget(
             name: "ArcLeakCoreTests",
             dependencies: [
+                .product(name: "AnalyzerTestKit", package: "AnalyzerKit"),
                 "ArcLeakCore", .product(name: "SourceCorpus", package: "AnalyzerKit"),
                 .product(name: "Suppression", package: "AnalyzerKit"),
                 .product(name: "ReportSupport", package: "AnalyzerKit"),
