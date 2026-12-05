@@ -32,17 +32,17 @@ let package = Package(
         ),
         .package(
             url: "https://github.com/g-cqd/AemiJSON.git",
-            revision: "7c6557c35e9597ffeb47c23ca66054ca2d3fd1e7"
+            revision: "b84651921105bd24c3e9b820f7641c8bc351706b"
         ),
         .package(
             url: "https://github.com/g-cqd/AemiProtobuf.git",
-            revision: "4657a00e25d6a97b17cda245a1f2ed0a709cb411"
+            revision: "ecb2241a372474c98b5596251a7cb8682d7ae169"
         ),
-        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "5e703037a59e4cc3bb4c9fbe3da135092bb9e4e5"),
-        .package(url: "https://github.com/g-cqd/AemiLSP.git", revision: "2906003eaae52dc46ce595750201add7a491af12"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "c78245d7034063405df05b510c055435d3349bca"),
+        .package(url: "https://github.com/g-cqd/AemiLSP.git", revision: "6672b91ec8ccd12c42b43d9ecca227c6eb46b1f8"),
         .package(
             url: "https://github.com/g-cqd/AnalyzerKit.git",
-            revision: "fc9e9a220e593efa8d9cfd588131b2861b825835"
+            revision: "6125563e1a2556bfcc5123434190910a64c9530f"
         ),
     ],
     targets: [
