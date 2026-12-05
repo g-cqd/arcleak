@@ -477,36 +477,11 @@ struct Analyze: AsyncParsableCommand {
 
     /// `body`'s value, or its error on stderr and `status`.
     private func orExit<T>(_ status: ExitStatus, _ body: () throws -> T) throws -> T {
-        do {
-            return try body()
-        } catch {
-            standardError.write(Data("arcleak: \(error)\n".utf8))
-            throw ExitCode(status.rawValue)
-        }
+        try AnalyzerCLISupport.orExit(toolName: ToolInfo.name, status: status, body)
     }
 
     private func loadConfiguration() throws -> Configuration {
-        do {
-            return try loadConfigurationUncaught()
-        } catch let error as ExitCode {
-            throw error
-        } catch {
-            standardError.write(Data("arcleak: \(error)\n".utf8))
-            throw ExitCode(ExitStatus.badConfiguration.rawValue)
-        }
-    }
-
-    /// `--config`, or the configuration directory's shared and own files (ADR-0020).
-    private func loadConfigurationUncaught() throws -> Configuration {
-        let (configuration, sources) = try Configuration.resolve(
-            explicit: input.config,
-            currentDirectory: FileManager.default.currentDirectoryPath,
-            analyzedPaths: input.paths
-        )
-        if output.verbose {
-            for line in sources.verboseLines(tool: ToolInfo.name) { standardError.write(Data((line + "\n").utf8)) }
-        }
-        return configuration
+        try AnalyzerCLISupport.loadConfiguration(toolName: ToolInfo.name, input: input, verbose: output.verbose)
     }
 
     /// Applies (or previews) the weak-self fix-its, grouped per file and
@@ -591,17 +566,8 @@ struct Analyze: AsyncParsableCommand {
             )
     }
 
-    /// `--rules`: only the rules named run; an unknown name is a usage error.
     private func applyRules(to configuration: inout Configuration) throws {
-        guard let wanted = rules.rules else { return }
-        for name in wanted where RuleID(rawValue: name) == nil {
-            throw ValidationError("no rule named \(name); `arcleak rules` lists them")
-        }
-        var settings = configuration.rules
-        for rule in RuleID.allCases where !wanted.contains(rule.rawValue) {
-            settings[rule.rawValue, default: Configuration.RuleSettings()].enabled = false
-        }
-        configuration.rules = settings
+        try AnalyzerCLISupport.applyRuleSelection(rules.rules, toolName: ToolInfo.name, to: &configuration)
     }
 
     /// A line on stderr, unless `--quiet`.
@@ -653,47 +619,11 @@ struct Rules: ParsableCommand {
     var rule: String?
 
     func run() throws {
-        if let rule {
-            guard let id = RuleID(rawValue: rule) else {
-                let known = RuleID.allCases.map(\.rawValue).joined(separator: ", ")
-                throw ValidationError("unknown rule \"\(rule)\" — known rules: \(known)")
-            }
-            print("\(id.rawValue)  [default: \(id.defaultSeverity.rawValue)]")
-            print("")
-            print(id.explanation)
-            return
-        }
-        for rule in RuleID.allCases {
-            print("\(rule.rawValue)  [\(rule.defaultSeverity.rawValue)]")
-            print("    \(rule.summary)")
-        }
-        print(
-            """
-
-            Suppression:
-              // @al:accept -- <why this strong reference is intentional>
-              // @al:accept:this <rule|all> [-- reason]
-              // @al:accept:next <rule|all> [-- reason]
-              // @al:disable <rule|all> … // @al:enable <rule|all>
-            """
+        try AnalyzerCLISupport.printRules(
+            RuleID.self,
+            selected: rule,
+            suppressionPrefix: "al",
+            suppressionReasonHint: "why this strong reference is intentional"
         )
-    }
-}
-
-/// The configuration's `exclude` and the command line's `--exclude-path`, as one filter.
-struct CombinedExclusion: Sendable {
-    let fromFile: PathFilter
-    let commandLine: PathFilter
-
-    func excludes(_ path: String) -> Bool { fromFile.excludes(path) || commandLine.excludes(path) }
-}
-
-extension OutputFormat {
-    init(_ format: OutputOptions.Format) {
-        switch format {
-        case .xcode: self = .xcode
-        case .json: self = .json
-        case .sarif: self = .sarif
-        }
     }
 }

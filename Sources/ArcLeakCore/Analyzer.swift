@@ -1,5 +1,6 @@
 public import CorpusScan
 public import ProjectModel
+internal import ReportSupport
 import SourceCorpus
 import SwiftParser
 

@@ -1,3 +1,5 @@
+internal import ReportSupport
+
 /// `member = continuation` in a `with…Continuation` closure, with nothing
 /// before it that checks, resumes or clears the member and no condition that
 /// could keep a second call out (the extraction records only those). A second

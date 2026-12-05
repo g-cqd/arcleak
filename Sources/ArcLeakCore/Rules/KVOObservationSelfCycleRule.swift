@@ -1,3 +1,5 @@
+internal import ReportSupport
+
 /// `self.observation = player.observe(\.rate) { _, _ in self.… }` — the
 /// NSKeyValueObservation keeps its change handler, the handler keeps `self`,
 /// and `self` keeps the observation: a closed cycle, the sink proof applied to

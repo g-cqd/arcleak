@@ -1,4 +1,5 @@
 import ProjectModel
+internal import ReportSupport
 
 /// How a finding's place in the project changes what it means. The rules
 /// judge one type's retention; where that type lives decides how much a

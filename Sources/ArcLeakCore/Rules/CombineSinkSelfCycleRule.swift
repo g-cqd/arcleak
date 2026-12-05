@@ -1,4 +1,5 @@
 import ProjectModel
+internal import ReportSupport
 
 /// `publisher.sink { self.… }` stored into `self`'s cancellables — closed cycle:
 /// self → cancellable set → AnyCancellable → sink closure → self. Also fires on

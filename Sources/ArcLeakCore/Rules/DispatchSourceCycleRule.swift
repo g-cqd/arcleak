@@ -1,3 +1,5 @@
+internal import ReportSupport
+
 /// `self.source.setEventHandler { self.… }` — dispatch sources Block_copy and
 /// hold their handlers until replaced or cancelled, so a source stored on
 /// `self` with a strong-`self` handler is a closed cycle:

@@ -1,4 +1,5 @@
 public import ProjectModel
+public import ReportSupport
 
 /// Stable public identifiers for every diagnostic rule.
 ///
@@ -54,7 +55,7 @@ public enum RuleID: String, CaseIterable, Sendable, Codable {
     /// SARIF `properties.tags` of the security pack's rules; nil for the
     /// others. Each CWE is tagged in two forms: `external/cwe/cwe-N`, the tag
     /// CodeQL queries carry, and the plain `CWE-N`.
-    var securityTags: [String]? {
+    public var securityTags: [String]? {
         switch self {
         case .secCleanupInUnreachableDeinit:
             ["security", "external/cwe/cwe-401", "external/cwe/cwe-226", "CWE-401", "CWE-226"]
@@ -397,3 +398,5 @@ public enum RuleID: String, CaseIterable, Sendable, Codable {
         }
     }
 }
+
+extension RuleID: AnalyzerRuleDescriptor {}

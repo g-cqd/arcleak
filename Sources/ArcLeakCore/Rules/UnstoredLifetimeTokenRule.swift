@@ -1,3 +1,5 @@
+internal import ReportSupport
+
 /// The premature-release family: lifetime tokens (AnyCancellable, KVO
 /// observation, observer handles, time-observer tokens) that are discarded or
 /// die in a local — the work they own stops immediately and silently.

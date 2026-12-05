@@ -1,4 +1,5 @@
 import ProjectModel
+internal import ReportSupport
 
 /// `self.handler = { self.… }` — a closure stored on the instance capturing the
 /// instance strongly is a guaranteed retain cycle (self → property → closure →

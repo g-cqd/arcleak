@@ -1,4 +1,5 @@
 import ProjectModel
+internal import ReportSupport
 
 /// `URLSession(configuration:delegate: self, …)` — the docs mandate this rule
 /// verbatim: "The session object keeps a strong reference to the delegate

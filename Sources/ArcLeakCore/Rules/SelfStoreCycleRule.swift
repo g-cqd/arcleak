@@ -1,4 +1,5 @@
 import ProjectModel
+internal import ReportSupport
 import Summaries
 
 /// Reference cycles proven from what functions actually store (analyzerkit ADR-0034): a method stores its own `self`,

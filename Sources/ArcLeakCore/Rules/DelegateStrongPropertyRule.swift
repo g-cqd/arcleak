@@ -1,3 +1,5 @@
+internal import ReportSupport
+
 /// Opt-in (name heuristic until the index layer provides class-bound protocol
 /// facts): a strong stored property that reads as a delegate/data source is
 /// the classic back-reference that closes owner ↔ observer cycles.

@@ -1,4 +1,5 @@
 import ProjectModel
+internal import ReportSupport
 
 /// `.assign(to: \.…, on: self)` with the cancellable stored on `self`. Apple's
 /// documentation is explicit: "The Subscribers.Assign instance created by this

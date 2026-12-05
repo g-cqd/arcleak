@@ -1,4 +1,5 @@
 public import ProjectModel
+public import ReportSupport
 
 /// A location related to a finding — for a cross-type retain cycle, one per
 /// link in the cycle beyond the anchor.
@@ -8,17 +9,7 @@ public import ProjectModel
 /// these, `--only` can match a cross-file cycle on its anchor alone, so a
 /// change that closes a cycle in one file is invisible when the anchor landed
 /// in another. They also map directly onto SARIF `relatedLocations`.
-public struct RelatedLocation: Sendable, Equatable, Codable {
-    public let path: String
-    public let line: Int
-    public let column: Int
-
-    public init(path: String, line: Int, column: Int) {
-        self.path = path
-        self.line = line
-        self.column = column
-    }
-}
+public typealias RelatedLocation = ReportSupport.RelatedLocation
 
 /// A single diagnostic produced by a rule.
 public struct Finding: Sendable, Equatable {

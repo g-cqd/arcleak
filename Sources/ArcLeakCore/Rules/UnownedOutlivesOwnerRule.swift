@@ -1,3 +1,5 @@
+internal import ReportSupport
+
 /// `[unowned self]` in a closure held by an external anchor (repeating timer,
 /// NotificationCenter block observer, periodic time observer, dispatch-source
 /// handler). The Swift book licenses `unowned` only for same-or-longer referent

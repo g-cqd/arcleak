@@ -1,3 +1,5 @@
+internal import ReportSupport
+
 /// The opt-in security pack: rules that read the findings already reported
 /// for a type rather than its facts alone. Each is disabled by default and
 /// enabled through `rules.<id>.enabled` in `.arcleak.json`.

@@ -1,4 +1,5 @@
 import ProjectModel
+internal import ReportSupport
 
 /// `<…>.userContentController.add(self, name:)` — the user content controller
 /// keeps its script message handlers until they are removed, and the web

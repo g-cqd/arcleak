@@ -1,3 +1,5 @@
+internal import ReportSupport
+
 /// Opt-in tidiness: `[weak self]` whose body never references `self`. The
 /// capture does nothing and buries the capture lists that matter. SE-0365
 /// bodies (`guard let self`) count as uses, so correctly-broken cycles are

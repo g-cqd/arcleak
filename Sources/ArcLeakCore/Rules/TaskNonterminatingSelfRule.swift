@@ -1,4 +1,5 @@
 import ProjectModel
+internal import ReportSupport
 
 /// `Task { while true { … } }` / `Task { for await … }` capturing `self`
 /// strongly. A task retains its captures until it completes; a task that never

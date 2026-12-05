@@ -1,3 +1,5 @@
+internal import ReportSupport
+
 /// A memory rule: a pure function from one type's facts to findings.
 ///
 /// Rules never see syntax trees — only `TypeFacts` — which keeps them trivially

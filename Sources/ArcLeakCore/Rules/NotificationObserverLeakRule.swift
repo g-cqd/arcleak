@@ -1,4 +1,5 @@
 import ProjectModel
+internal import ReportSupport
 
 /// Block-based `addObserver(forName:object:queue:using:)` with a strong `self`
 /// capture. Per Foundation docs the center "strongly holds the copied block

@@ -1,4 +1,5 @@
 import ProjectModel
+internal import ReportSupport
 
 /// Repeating `Timer` / `CADisplayLink` anchored on a run loop while retaining
 /// `self` (via `target:` or a strong block capture).
