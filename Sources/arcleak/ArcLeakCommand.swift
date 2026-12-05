@@ -16,16 +16,7 @@ import SystemPackage
     import Foundation
 #endif
 
-/// Stand-in for `FileHandle.standardError`, which lives in corelibs Foundation:
-/// linking it would re-link ~47 MiB of ICU into every Linux binary. Keeps the
-/// `.write(Data(...))` shape of the call sites so nothing else changes.
-private struct StandardErrorHandle {
-    func write(_ bytes: Data) {
-        _ = try? FileDescriptor.standardError.writeAll(bytes)
-    }
-}
-
-private let standardError = StandardErrorHandle()
+private let standardError = StandardErrorWriter.standard
 
 @main
 struct ArcLeakCommand: AsyncParsableCommand {
