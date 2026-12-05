@@ -11,6 +11,16 @@
 /// `@Transient` opts a property OUT of management, so it is real ARC
 /// storage and still cycles.
 ///
+/// A property holds what its declared type admits (type-based alias analysis,
+/// Diwan, McKinley & Moss 1998): a property of type `T` links to `T` and to
+/// every corpus reference type below it — a subclass, or a class conforming to
+/// the protocol `T` directly, through a refined protocol, a superclass or an
+/// extension in any file. A subclass has its superclasses' stored properties.
+/// Only supertypes declared in the corpus are expanded: an `NSView?` or
+/// `AnyObject?` property keeps its single, unresolved edge. The chain exemption extends to subtypes: a property only links to a
+/// subtype of its type, or through a subclass, when the owner is not itself a
+/// `T` (`children: [Coordinator]` in a `Coordinator` is a tree, not a cycle).
+///
 /// Construction is deterministic regardless of input order: the corpus is
 /// sorted by path, nodes by name, edges by (from, to, line).
 struct OwnershipGraph {
@@ -70,6 +80,8 @@ struct OwnershipGraph {
             for type in file.types { declared.insert(type.name) }
         }
 
+        let subtypes = Self.subtypes(in: files, referenceTypes: referenceTypes, declared: declared)
+
         // Corpus strong edges, endpoints kept as names. Targets not resolvable
         // within the corpus are queued for index resolution.
         var namedEdges: [NamedEdge] = []
@@ -77,22 +89,32 @@ struct OwnershipGraph {
         for file in files {
             for type in file.types where referenceTypes.contains(type.name) {
                 let isModel = type.attributeNames.contains("Model")
+                let owners = [type.name] + (subtypes[type.name] ?? []).sorted()
                 for property in type.storedProperties
                 where property.strength == .strong && (!isModel || property.hasTransientAttribute) {
                     let targets = property.referencedTypeNames.map {
                         Self.resolve($0, in: type.name, declared: declared)
                     }
-                    for target in targets where target != type.name {
-                        namedEdges.append(
-                            NamedEdge(
-                                from: type.name,
-                                to: target,
-                                property: property.name,
-                                path: file.path,
-                                position: property.position
-                            )
-                        )
-                        if !referenceTypes.contains(target) {
+                    for target in targets {
+                        let below = subtypes[target] ?? []
+                        for owner in owners {
+                            // Only the declared link itself when the owner is a `T`: the rest is a chain.
+                            let isChain = owner == target || below.contains(owner)
+                            let candidates = isChain ? [target] : [target] + below.sorted()
+                            for candidate in candidates
+                            where candidate != owner && (owner == type.name && candidate == target || !isChain) {
+                                namedEdges.append(
+                                    NamedEdge(
+                                        from: owner,
+                                        to: candidate,
+                                        property: property.name,
+                                        path: file.path,
+                                        position: property.position
+                                    )
+                                )
+                            }
+                        }
+                        if target != type.name, !referenceTypes.contains(target) {
                             unresolved.insert(target)
                         }
                     }
@@ -171,6 +193,46 @@ struct OwnershipGraph {
         self.nodeNames = nodeNames
         self.adjacency = adjacency
         self.edgeByPair = edgeByPair
+    }
+
+    /// The corpus reference types below each type: the transitive closure of
+    /// every declared superclass and conformance, unioned by type name across
+    /// files (declarations, extensions, refined protocols).
+    static func subtypes(
+        in files: [FileFacts],
+        referenceTypes: Set<String>,
+        declared: Set<String>
+    ) -> [String: Set<String>] {
+        var corpusSupertypes = referenceTypes
+        for file in files {
+            for type in file.types where type.isProtocol { corpusSupertypes.insert(type.name) }
+        }
+        var supertypes: [String: Set<String>] = [:]
+        for file in files {
+            for type in file.types {
+                for inherited in type.inheritedTypeNames {
+                    let resolved = Self.resolve(inherited, in: type.name, declared: declared)
+                    // An external supertype (`NSObject`, `UIView`, `AnyObject`) admits far more than the corpus
+                    // types below it: linking to all of them would call every such property a cycle.
+                    if resolved != type.name, corpusSupertypes.contains(resolved) {
+                        supertypes[type.name, default: []].insert(resolved)
+                    }
+                }
+            }
+        }
+        var subtypes: [String: Set<String>] = [:]
+        for type in referenceTypes {
+            var visited: Set<String> = []
+            var stack = Array(supertypes[type] ?? [])
+            while let next = stack.popLast() {
+                guard visited.insert(next).inserted else { continue }
+                stack.append(contentsOf: supertypes[next] ?? [])
+            }
+            for supertype in visited where supertype != type {
+                subtypes[supertype, default: []].insert(type)
+            }
+        }
+        return subtypes
     }
 
     /// Shortest cycle through `component` starting (and ending) at its smallest

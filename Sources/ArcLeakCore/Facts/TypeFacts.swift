@@ -32,6 +32,8 @@ public struct TypeFacts: Sendable, Codable {
     /// The members the type sets to `nil` (`self.handler = nil`, `handler = nil`): a closure stored there can be
     /// released by the type's own code, so a cycle through it may be broken.
     public var clearedMembers: Set<String>
+    /// A protocol declared in the corpus: the ownership graph expands a property of its type to its conformers.
+    public var isProtocol: Bool
 
     public init(name: String, isReferenceType: Bool?) {
         self.name = name
@@ -47,6 +49,7 @@ public struct TypeFacts: Sendable, Codable {
         self.taskSpawns = []
         self.releaseSites = []
         self.clearedMembers = []
+        self.isProtocol = false
     }
 
     /// Full memberwise init — the exact shape `@JSONCodable`'s generated decode
@@ -66,7 +69,8 @@ public struct TypeFacts: Sendable, Codable {
         apiCalls: [APICallFact],
         taskSpawns: [TaskSpawnFact],
         releaseSites: [ReleaseSite],
-        clearedMembers: Set<String> = []
+        clearedMembers: Set<String> = [],
+        isProtocol: Bool = false
     ) {
         self.name = name
         self.isReferenceType = isReferenceType
@@ -81,6 +85,7 @@ public struct TypeFacts: Sendable, Codable {
         self.taskSpawns = taskSpawns
         self.releaseSites = releaseSites
         self.clearedMembers = clearedMembers
+        self.isProtocol = isProtocol
     }
 
     /// True when `kind` has a release call reachable outside `deinit`.

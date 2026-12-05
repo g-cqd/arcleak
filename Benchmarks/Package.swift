@@ -19,6 +19,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Benchmark", package: "benchmark"),
                 .product(name: "ArcLeakCore", package: "arcleak"),
+                .product(name: "ObligationCore", package: "arcleak"),
                 .product(name: "CorpusScan", package: "AnalyzerKit"),
             ],
             path: "Benchmarks/ArcLeakBenchmarks",

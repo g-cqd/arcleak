@@ -557,6 +557,24 @@
       "severity": "error"
     },
     {
+      "column": 9,
+      "fingerprint": "95a8d125a4db0942",
+      "fingerprintPath": "Fixtures/Leaks/SelfStoreCycles.swift",
+      "line": 11,
+      "message": "potential retain cycle across types: ChildPanel \u2192 ParentScreen \u2192 ChildPanel",
+      "note": "strong links: ChildPanel.owner \u2192 ParentScreen (Fixtures/Leaks/SelfStoreCycles.swift:11); ParentScreen.panel \u2192 ChildPanel (Fixtures/Leaks/SelfStoreCycles.swift:15) \u2014 make one direction weak (shorter-lived side) or unowned (same-or-longer lifetime); type-level analysis: verify which side owns the other",
+      "path": "Fixtures/Leaks/SelfStoreCycles.swift",
+      "related": [
+        {
+          "column": 9,
+          "line": 15,
+          "path": "Fixtures/Leaks/SelfStoreCycles.swift"
+        }
+      ],
+      "rule": "mutual-strong-properties",
+      "severity": "warning"
+    },
+    {
       "column": 1,
       "fingerprint": "c50048fc60d5b5a6",
       "fingerprintPath": "Fixtures/Leaks/SelfStoreCycles.swift",

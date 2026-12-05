@@ -15,6 +15,9 @@ final class MemberCollector: SyntaxVisitor {
         /// Superclass + conformance names from the inheritance clause (classes/
         /// actors) — powers ownership heuristics (XCTestCase, app delegates).
         var inheritedTypes: Set<String> = []
+        /// A protocol: it has no facts of its own but its refinements and
+        /// conformers make the subtype relation the ownership graph needs.
+        var isProtocol = false
         /// Attribute names on the type declaration itself (`Model`,
         /// `Observable`) — macro-managed storage changes ownership semantics.
         var typeAttributes: Set<String> = []
@@ -71,6 +74,7 @@ final class MemberCollector: SyntaxVisitor {
     override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
         let name = nested(node.name.text)
         push(name: name, isReference: nil)
+        table[name]?.isProtocol = true
         addInheritedTypes(node.inheritanceClause, to: name)
         return .visitChildren
     }
@@ -84,8 +88,11 @@ final class MemberCollector: SyntaxVisitor {
 
     override func visitPost(_ node: EnumDeclSyntax) { typeStack.removeLast() }
 
+    /// `extension B: P {}` conforms `B` to `P` as its declaration would.
     override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        push(name: Self.extendedTypeName(node.extendedType), isReference: nil)
+        let name = Self.extendedTypeName(node.extendedType)
+        push(name: name, isReference: nil)
+        addInheritedTypes(node.inheritanceClause, to: name)
         return .visitChildren
     }
 

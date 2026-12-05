@@ -69,6 +69,30 @@ let benchmarks: @Sendable () -> Void = {
         .mallocCountTotal: BenchmarkThresholds(relative: [.p50: 1.0]),
     ]
     let small = generatedSource(types: 1_000)
+    let correlated = correlatedFlagsSource(functions: 20, flags: 16)
+
+    Benchmark(
+        "obligations 20 leaks over 16 correlated flags",
+        configuration: .init(metrics: counted, maxDuration: .seconds(10), maxIterations: 50, thresholds: tolerances)
+    ) { benchmark in
+        for _ in benchmark.scaledIterations {
+            let findings = obligationFindings(correlated)
+            precondition(findings == 20, "\(findings) findings")
+            blackHole(findings)
+        }
+    }
+
+    let noRun = correlatedNoRunSource(functions: 20, flags: 6)
+    Benchmark(
+        "obligations 20 no-run leaks over 6 correlated flags",
+        configuration: .init(metrics: counted, maxDuration: .seconds(10), maxIterations: 50, thresholds: tolerances)
+    ) { benchmark in
+        for _ in benchmark.scaledIterations {
+            let findings = obligationFindings(noRun)
+            precondition(findings == 0, "\(findings) findings")
+            blackHole(findings)
+        }
+    }
     let ring = generatedSource(types: 20_000)
 
     Benchmark(
@@ -86,6 +110,23 @@ let benchmarks: @Sendable () -> Void = {
     ) { benchmark in
         for _ in benchmark.scaledIterations {
             blackHole(Analyzer().analyze(source: ring, path: "ring.swift"))
+        }
+    }
+
+    // The subtype expansion's worst case: 1,000 conformers of `Left` each holding a `Right`, and 1,000 conformers of
+    // `Right` each holding a `Left`, so each property links to 1,000 classes (2M edges, one SCC).
+    let conformers =
+        "protocol Left: AnyObject {}\nprotocol Right: AnyObject {}\n"
+        + (0..<1_000).map {
+            "final class L\($0): Left { var right: (any Right)? }\nfinal class R\($0): Right { var left: (any Left)? }"
+        }
+        .joined(separator: "\n")
+    Benchmark(
+        "corpus SCC 2k conformers of two protocols",
+        configuration: .init(metrics: counted, maxDuration: .seconds(10), thresholds: tolerances)
+    ) { benchmark in
+        for _ in benchmark.scaledIterations {
+            blackHole(Analyzer().analyze(source: conformers, path: "conformers.swift"))
         }
     }
 

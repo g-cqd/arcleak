@@ -16,6 +16,8 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [
         .library(name: "ArcLeakCore", targets: ["ArcLeakCore"]),
+        // The obligation checks, for the benchmarks.
+        .library(name: "ObligationCore", targets: ["ObligationCore"]),
         .executable(name: "arcleak", targets: ["arcleak"]),
         .plugin(name: "ArcLeakBuildToolPlugin", targets: ["ArcLeakBuildToolPlugin"]),
         .plugin(name: "ArcLeakCommandPlugin", targets: ["ArcLeakCommandPlugin"]),

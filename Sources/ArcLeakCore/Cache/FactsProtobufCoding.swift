@@ -84,6 +84,7 @@ extension TypeFacts: AemiProtoFastEncodable, AemiProtoFastDecodable {
         try writer.field(11, taskSpawns)
         try writer.field(12, releaseSites)
         writer.field(13, clearedMembers.sorted())
+        if isProtocol { writer.field(14, isProtocol) }
     }
 
     public static func __aepbDecode(from reader: inout WireReader) throws(WireError) -> Self {
@@ -100,6 +101,7 @@ extension TypeFacts: AemiProtoFastEncodable, AemiProtoFastDecodable {
         var spawns: [TaskSpawnFact] = []
         var releases: [ReleaseSite] = []
         var cleared: Set<String> = []
+        var isProtocol = false
         try reader.forEachField { tag, reader throws(WireError) in
             switch tag.fieldNumber {
             case 1: name = try reader.readString()
@@ -115,6 +117,7 @@ extension TypeFacts: AemiProtoFastEncodable, AemiProtoFastDecodable {
             case 11: spawns.append(try reader.readMessage(TaskSpawnFact.self))
             case 12: releases.append(try reader.readMessage(ReleaseSite.self))
             case 13: cleared.insert(try reader.readString())
+            case 14: isProtocol = try reader.readBool()
             default: try reader.skipField(tag)
             }
         }
@@ -131,7 +134,8 @@ extension TypeFacts: AemiProtoFastEncodable, AemiProtoFastDecodable {
             apiCalls: calls,
             taskSpawns: spawns,
             releaseSites: releases,
-            clearedMembers: cleared
+            clearedMembers: cleared,
+            isProtocol: isProtocol
         )
     }
 }

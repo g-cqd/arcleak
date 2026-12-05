@@ -1216,6 +1216,44 @@
                   "uriBaseId" : "SRCROOT"
                 },
                 "region" : {
+                  "startColumn" : 9,
+                  "startLine" : 11
+                }
+              }
+            }
+          ],
+          "message" : {
+            "text" : "potential retain cycle across types: ChildPanel → ParentScreen → ChildPanel — strong links: ChildPanel.owner → ParentScreen (Fixtures/Leaks/SelfStoreCycles.swift:11); ParentScreen.panel → ChildPanel (Fixtures/Leaks/SelfStoreCycles.swift:15) — make one direction weak (shorter-lived side) or unowned (same-or-longer lifetime); type-level analysis: verify which side owns the other"
+          },
+          "partialFingerprints" : {
+            "arcleak/v1" : "95a8d125a4db0942"
+          },
+          "relatedLocations" : [
+            {
+              "physicalLocation" : {
+                "artifactLocation" : {
+                  "uri" : "Fixtures/Leaks/SelfStoreCycles.swift",
+                  "uriBaseId" : "SRCROOT"
+                },
+                "region" : {
+                  "startColumn" : 9,
+                  "startLine" : 15
+                }
+              }
+            }
+          ],
+          "ruleId" : "mutual-strong-properties"
+        },
+        {
+          "level" : "warning",
+          "locations" : [
+            {
+              "physicalLocation" : {
+                "artifactLocation" : {
+                  "uri" : "Fixtures/Leaks/SelfStoreCycles.swift",
+                  "uriBaseId" : "SRCROOT"
+                },
+                "region" : {
                   "startColumn" : 1,
                   "startLine" : 18
                 }

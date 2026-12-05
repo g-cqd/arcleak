@@ -174,10 +174,18 @@ final class FactsExtractor: SyntaxVisitor {
 
     func finish() -> FileFacts {
         var facts = FileFacts(path: path)
+        // A protocol, or an extension that only adds conformances, has no facts of its own; it is kept for the subtype
+        // relation (`OwnershipGraph`).
+        var collected = collected
+        for (name, entry) in memberTable
+        where collected[name] == nil && (entry.isProtocol || !entry.inheritedTypes.isEmpty) {
+            collected[name] = CollectedFacts()
+        }
         for (name, collectedFacts) in collected.sorted(by: { $0.key < $1.key }) {
             var type = TypeFacts(name: name, isReferenceType: memberTable[name]?.isReferenceType)
             type.memberNames = memberTable[name]?.members ?? []
             type.inheritedTypeNames = memberTable[name]?.inheritedTypes ?? []
+            type.isProtocol = memberTable[name]?.isProtocol ?? false
             type.methodNames = memberTable[name]?.functionMembers ?? []
             type.attributeNames = memberTable[name]?.typeAttributes ?? []
             type.deadWeakCaptures = collectedFacts.deadWeakCaptures

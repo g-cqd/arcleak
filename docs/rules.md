@@ -73,7 +73,15 @@ SDK are outside it by default — the opt-in macOS `--index-store` backend
 resolves class-ness for those (see [Cross-module types](index-store.md)); release-call reachability across
 files remains corpus-only.
 `mutual-strong-properties` is type-level: an SCC proves the types *can*
-cycle; verify instance ownership before restructuring. Analysis is of
+cycle; verify instance ownership before restructuring. A property holds what
+its type admits: one typed by a protocol or a class declared in the analyzed
+files links to every class below it (a conformance in an extension, through a
+refined protocol or a superclass, in any file), and a subclass has its
+superclasses' stored properties. A property typed by its owner's own protocol
+or class (`children: [Coordinator]` in a `Coordinator`) links only to that
+type: a tree of one kind is not reported. Types declared elsewhere
+(`UIViewController`, `NSObject`, `AnyObject`) are not expanded, since nearly
+every class is below them. Analysis is of
 written source — macro-generated storage is invisible (SwiftData `@Model` is
 special-cased).
 

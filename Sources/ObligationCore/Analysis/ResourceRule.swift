@@ -99,6 +99,11 @@ struct ResourceRule {
         }
 
         @inline(__always)
+        func contains(_ index: Int, held: Held) -> Bool {
+            index < 64 ? bits & (1 &<< UInt64(index)) != 0 : overflow.contains(held)
+        }
+
+        @inline(__always)
         mutating func insertIndex(_ index: Int, held: Held) {
             if index < 64 {
                 bits |= (1 &<< UInt64(index))
@@ -388,20 +393,10 @@ struct ResourceRule {
             }
             return (kill, trueKill, falseKill)
         }
-        let solved = graph.solveWithConvergence(
-            initial: HeldBitSet(),
-            join: { $0.union($1) },
-            transfer: { node, edge, state in
-                transferFast(
-                    node,
-                    edge,
-                    state,
-                    infos[node.id],
-                    kills: precomputedKills[node.id],
-                    universe: universe
-                )
-            }
-        )
+        let transfer: (ControlFlowGraph.Node, ControlFlowGraph.Edge, HeldBitSet) -> HeldBitSet = { node, edge, state in
+            transferFast(node, edge, state, infos[node.id], kills: precomputedKills[node.id], universe: universe)
+        }
+        let solved = graph.solveWithConvergence(initial: HeldBitSet(), join: { $0.union($1) }, transfer: transfer)
         let bitStates = solved.states
 
         var outcome = Outcome()
@@ -411,13 +406,35 @@ struct ResourceRule {
         }
         var reported: Set<Int> = []
         let releases = ReleaseSites(kinds: kinds, statements: unit.statements)
+        // Built for the first candidate leak only: most functions have none.
+        var built: BranchCorrelation?
+        func correlation() -> BranchCorrelation {
+            if let built { return built }
+            let correlation = BranchCorrelation(
+                graph: graph,
+                statements: unit.statements,
+                parameters: unit.parameters.filter { !$0.type.hasPrefix("inout") }.map(\.name)
+            )
+            built = correlation
+            return correlation
+        }
         for exit in preferredExits(graph) {
             guard let held = bitStates[exit], !held.isEmpty else { continue }
             for leaked in held.materialize(table: universe.table).sorted(by: { $0.site < $1.site })
-            where owns(leaked, releases: releases, graph: graph) && reported.insert(leaked.site).inserted {
-                outcome.findings.append(
-                    finding(for: leaked, exit: exit, graph: graph, states: bitStates, universe: universe, unit: unit)
+            where owns(leaked, releases: releases, graph: graph) && !reported.contains(leaked.site) {
+                let found = finding(
+                    for: leaked,
+                    exit: exit,
+                    graph: graph,
+                    transfer: transfer,
+                    universe: universe,
+                    unit: unit,
+                    correlation: correlation()
                 )
+                if let found {
+                    reported.insert(leaked.site)
+                    outcome.findings.append(found)
+                }
             }
         }
         // Acquiring into a name that still holds a handle loses the first one (F2); a path to an exit was reported
@@ -436,19 +453,22 @@ struct ResourceRule {
                 where lost.name == acquisition.name
                     && (lost.site != node.id || inLoop)
                     && !gone.contains(lost.name)
-                    && reported.insert(lost.site).inserted
+                    && !reported.contains(lost.site)
                 {
-                    outcome.findings.append(
-                        finding(
-                            for: lost,
-                            exit: node.id,
-                            graph: graph,
-                            states: bitStates,
-                            universe: universe,
-                            unit: unit,
-                            reassigned: true
-                        )
+                    let found = finding(
+                        for: lost,
+                        exit: node.id,
+                        graph: graph,
+                        transfer: transfer,
+                        universe: universe,
+                        unit: unit,
+                        correlation: correlation(),
+                        reassigned: true
                     )
+                    if let found {
+                        reported.insert(lost.site)
+                        outcome.findings.append(found)
+                    }
                 }
             }
         }
@@ -990,32 +1010,39 @@ struct ResourceRule {
         for leaked: Held,
         exit: Int,
         graph: ControlFlowGraph,
-        states: [HeldBitSet?],
+        transfer: (ControlFlowGraph.Node, ControlFlowGraph.Edge, HeldBitSet) -> HeldBitSet,
         universe: FunctionHeldUniverse,
         unit: FunctionUnit,
+        correlation: BranchCorrelation,
         reassigned: Bool = false
-    ) -> Finding {
+    ) -> Finding? {
         let site = graph.nodes[leaked.site]
-        // Precompute the bitmask of all entries acquired at `leaked.site` for O(1) witness-path membership checks.
-        var siteMask: UInt64 = 0
-        for idx in universe.siteIndices[leaked.site] where idx < 64 {
-            siteMask |= (1 &<< UInt64(idx))
+        let index = universe.siteIndices[leaked.site].first { universe.table[$0] == leaked }
+        var route = [leaked.site, exit]
+        if let index, Self.route(holding: leaked, index: index, to: exit, graph: graph, transfer: transfer) != nil {
+            // Held there only along routes that take a branch against what the route has fixed: no run leaks there.
+            guard
+                let correlated = Self.route(
+                    holding: leaked,
+                    index: index,
+                    to: exit,
+                    graph: graph,
+                    transfer: transfer,
+                    correlation: correlation
+                )
+            else { return nil }
+            route = correlated
         }
-        // Leave the acquiring statement by an edge that completes it: its own throw edge is the one on which nothing was acquired.
-        let held: (Int) -> Bool = { nodeID in
-            guard let st = states[nodeID] else { return false }
-            if (st.bits & siteMask) != 0 { return true }
-            return st.overflow.contains(where: { $0.site == leaked.site })
-        }
-        let route =
-            site.successors.filter { $0.kind != .thrown }
-            .compactMap { graph.path(from: $0.target, to: exit, allowing: held) }
-            .min { $0.count < $1.count }
-            .map { [leaked.site] + $0 } ?? [leaked.site, exit]
-        let steps = route.compactMap { id -> Finding.Step? in
-            let node = graph.nodes[id]
+        // A condition on the route says which way it went, so the witness reads as the run that leaks.
+        let steps = route.indices.compactMap { index -> Finding.Step? in
+            let node = graph.nodes[route[index]]
             guard node.line > 0, !node.isDeferred else { return nil }
-            let text = node.syntax.map { Self.firstLine(of: $0) } ?? ""
+            var text = node.syntax.map { Self.firstLine(of: $0) } ?? ""
+            if index + 1 < route.count, let taken = Self.direction(of: node, toward: route[index + 1]) {
+                // A `for` loop's node is its sequence: true takes the next element, false leaves the loop.
+                let isSequence = node.syntax?.parent?.as(ForStmtSyntax.self)?.sequence.id == node.syntax?.id
+                text += isSequence ? (taken ? " (next element)" : " (loop ends)") : (taken ? " (true)" : " (false)")
+            }
             return Finding.Step(line: node.line, text: text)
         }
         let lastNode = route.dropLast().last.map { graph.nodes[$0] }
@@ -1027,11 +1054,6 @@ struct ResourceRule {
         default: how = "reaches its end"
         }
         let label = kinds[leaked.kind].label
-        // Compute Cytron et al. (ACM TOPLAS 1991) Control Dependence Graph from PostDominatorTree
-        // to identify the controlling branch predicate governing an early-exit leak path.
-        let postDom = PostDominatorTree(graph)
-        let cdg = ControlDependenceGraph(graph: graph, postDominators: postDom)
-        let controllingBranchLine = Self.controllingBranchLine(on: route, graph: graph, cdg: cdg)
         var message: String
         if kinds[leaked.kind].holds != .result {
             message = "the \(label) on `\(leaked.name)` begun here is not ended when the function \(how)"
@@ -1044,7 +1066,6 @@ struct ResourceRule {
                     " (note: `\(leaked.name) > 0` misses fd 0, which is a valid POSIX descriptor; check `\(leaked.name) >= 0`)"
             }
         }
-        _ = controllingBranchLine
         return Finding(
             rule: .leakOnExit,
             severity: severity,
@@ -1057,20 +1078,172 @@ struct ResourceRule {
         )
     }
 
-    /// Returns the source line of the innermost branch controlling the leak exit step via
-    /// `AnalyzerKit.ControlDependenceGraph` (Cytron et al., ACM TOPLAS 1991), or `nil` for
-    /// unconditional leaks.
-    static func controllingBranchLine(
-        on route: [Int],
+    /// The shortest route from the acquisition of `leaked` to `exit` on which it stays held: an edge is taken only if
+    /// the transfer along it, from a state holding `leaked` alone, still holds it. The merged state at a node is not
+    /// enough: it holds the handle at a release that only another path reaches with the handle open.
+    static func route(
+        holding leaked: Held,
+        index: Int,
+        to exit: Int,
         graph: ControlFlowGraph,
-        cdg: ControlDependenceGraph
-    ) -> Int? {
-        for nodeID in route.reversed() {
-            for controller in cdg.controllers(of: nodeID) {
-                let line = graph.nodes[controller].line
-                if line > 0 { return line }
+        transfer: (ControlFlowGraph.Node, ControlFlowGraph.Edge, HeldBitSet) -> HeldBitSet
+    ) -> [Int]? {
+        var alone = HeldBitSet()
+        alone.insertIndex(index, held: leaked)
+        let site = graph.nodes[leaked.site]
+        var parent: [Int: Int] = [:]
+        var queue: [Int] = []
+        // Leave the acquiring statement by an edge that completes it: on its own throw edge nothing was acquired.
+        for edge in site.successors
+        where parent[edge.target] == nil && transfer(site, edge, HeldBitSet()).contains(index, held: leaked) {
+            parent[edge.target] = site.id
+            queue.append(edge.target)
+        }
+        var head = 0
+        while head < queue.count {
+            let current = queue[head]
+            head += 1
+            if current == exit {
+                var path = [exit]
+                while let previous = parent[path[path.count - 1]] {
+                    path.append(previous)
+                    if previous == site.id { break }
+                }
+                return path.reversed()
+            }
+            let node = graph.nodes[current]
+            for edge in node.successors
+            where (edge.target == exit || edge.target != site.id) && parent[edge.target] == nil
+                && transfer(node, edge, alone).contains(index, held: leaked)
+            {
+                parent[edge.target] = current
+                queue.append(edge.target)
             }
         }
+        return nil
+    }
+
+    /// The shortest route of ``route(holding:index:to:graph:transfer:)`` that the facts of ``BranchCorrelation``
+    /// allow, from the function's entry: `nil` when every route takes a branch its facts contradict. A search
+    /// over (node, facts) pairs, before and after the acquisition; past `limit` pairs it gives up and returns the route
+    /// without facts.
+    static func route(
+        holding leaked: Held,
+        index: Int,
+        to exit: Int,
+        graph: ControlFlowGraph,
+        transfer: (ControlFlowGraph.Node, ControlFlowGraph.Edge, HeldBitSet) -> HeldBitSet,
+        correlation: BranchCorrelation,
+        limit: Int = 10_000
+    ) -> [Int]? {
+        let plain = route(holding: leaked, index: index, to: exit, graph: graph, transfer: transfer)
+        guard let plain, !correlation.isEmpty else { return plain }
+        struct State: Hashable {
+            var node: Int
+            var facts: BranchCorrelation.Facts
+            var holding: Bool
+        }
+        var alone = HeldBitSet()
+        alone.insertIndex(index, held: leaked)
+        let site = leaked.site
+        let start = State(node: graph.entry, facts: .init(), holding: false)
+        // Most leaks are real: the plain route, after the shortest run to the acquisition, is already one the facts
+        // allow, and the search below is not needed.
+        if let facts = firstFacts(at: site, from: start.facts, graph: graph, correlation: correlation, limit: limit) {
+            var walked: BranchCorrelation.Facts? = facts
+            for (from, to) in zip(plain, plain.dropFirst()) {
+                guard let current = walked else { break }
+                let node = graph.nodes[from]
+                walked = nil
+                for edge in node.successors
+                where edge.target == to
+                    && transfer(node, edge, from == site ? HeldBitSet() : alone).contains(index, held: leaked)
+                {
+                    walked = correlation.step(current, from: from, along: edge)
+                    if walked != nil { break }
+                }
+            }
+            if walked != nil { return plain }
+        }
+        var parent: [State: State] = [start: start]
+        var queue = [start]
+        var head = 0
+        while head < queue.count {
+            if parent.count > limit { return plain }
+            let current = queue[head]
+            head += 1
+            if current.holding && current.node == exit {
+                var path = [current.node]
+                var state = current
+                while let previous = parent[state], previous != state, previous.holding || previous.node == site {
+                    path.append(previous.node)
+                    if !previous.holding { break }
+                    state = previous
+                }
+                return path.reversed()
+            }
+            let node = graph.nodes[current.node]
+            for edge in node.successors {
+                guard let facts = correlation.step(current.facts, from: current.node, along: edge) else { continue }
+                var nexts: [State] = []
+                if current.holding {
+                    // As in the plain route: the handle stays held, and the route does not run the acquisition again.
+                    if edge.target == exit || edge.target != site,
+                        transfer(node, edge, alone).contains(index, held: leaked)
+                    {
+                        nexts.append(State(node: edge.target, facts: facts, holding: true))
+                    }
+                } else {
+                    // Before the route, a run may pass the acquisition and release it any number of times (a loop
+                    // whose later iteration leaks): it goes on without the handle as well as with it.
+                    nexts.append(State(node: edge.target, facts: facts, holding: false))
+                    if current.node == site, transfer(node, edge, HeldBitSet()).contains(index, held: leaked) {
+                        nexts.append(State(node: edge.target, facts: facts, holding: true))
+                    }
+                }
+                for next in nexts where parent[next] == nil {
+                    parent[next] = current
+                    queue.append(next)
+                }
+            }
+        }
+        return nil
+    }
+
+    /// The facts of the shortest run from the entry to `site`, or `nil` past `limit` states.
+    private static func firstFacts(
+        at site: Int,
+        from start: BranchCorrelation.Facts,
+        graph: ControlFlowGraph,
+        correlation: BranchCorrelation,
+        limit: Int
+    ) -> BranchCorrelation.Facts? {
+        struct State: Hashable {
+            var node: Int
+            var facts: BranchCorrelation.Facts
+        }
+        var seen: Set<State> = [State(node: graph.entry, facts: start)]
+        var queue = [State(node: graph.entry, facts: start)]
+        var head = 0
+        while head < queue.count, seen.count <= limit {
+            let current = queue[head]
+            head += 1
+            if current.node == site { return current.facts }
+            for edge in graph.nodes[current.node].successors {
+                guard let facts = correlation.step(current.facts, from: current.node, along: edge) else { continue }
+                let next = State(node: edge.target, facts: facts)
+                if seen.insert(next).inserted { queue.append(next) }
+            }
+        }
+        return nil
+    }
+
+    /// Which way a condition went from `node` to `next`: `nil` when `node` is not a two-way branch, or both of its
+    /// edges lead to `next`.
+    static func direction(of node: ControlFlowGraph.Node, toward next: Int) -> Bool? {
+        let kinds = Set(node.successors.filter { $0.target == next }.map(\.kind))
+        if kinds == [.whenTrue] { return true }
+        if kinds == [.whenFalse] { return false }
         return nil
     }
 

@@ -38,6 +38,14 @@ method. A semaphore's `wait()` and a group's `enter()` are reported only on one 
 closure (a completion handler) or a call before the acquisition ends it. A `FileHandle` closes its descriptor when it is
 deinitialized, so it is no obligation.
 
+A leak is reported with a route to it that some run takes. The notes under the finding list its steps, and each branch
+on the way is labelled with the direction taken: `(true)` or `(false)`, and for a `for` loop `(next element)` or
+`(loop ends)`. A route that takes a branch against what it has already fixed is no run, and is not reported. For
+example, `if c` may be taken one way to acquire and the other way to skip the release, or `p != nil` may be tested
+while `p` is still the `nil` it was declared with. What a route fixes is the value of a `Bool` parameter, a `let`, or a
+`var` given only `true` or `false`, and whether an optional `var` is `nil`. A name a closure or nested function uses,
+that is passed `inout`, or that has a method called on it is not tracked. Such a name prunes nothing.
+
 ```swift
 func size(of path: String) throws -> Int {
     let fd = open(path, O_RDONLY)

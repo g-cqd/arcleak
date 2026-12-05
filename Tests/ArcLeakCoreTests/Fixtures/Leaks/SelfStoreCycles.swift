@@ -1,14 +1,14 @@
 // swift-format-ignore-file
 import UIKit
 
-// Former Gap 6: a back-reference typed as a supertype or a protocol. The child
-// keeps its parent as `UIViewController` or `any ChildOwner`, so type-level
-// edges miss it, but summaries follow the actual store of `self`.
+// Former Gap 6: a back-reference typed as a supertype or a protocol. Summaries
+// follow the store of `self`; the type graph links `owner` to `ChildOwner`'s
+// conformers, not `host` to `UIViewController`'s subclasses (an external type).
 protocol ChildOwner: AnyObject {}
 
 final class ChildPanel {
     var host: UIViewController?
-    var owner: (any ChildOwner)?
+    var owner: (any ChildOwner)? // #al:expect mutual-strong-properties
 }
 
 final class ParentScreen: UIViewController, ChildOwner {
