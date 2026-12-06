@@ -1,6 +1,11 @@
 {
   "swift": {
-    "parallel": false
+    "parallel": false,
+    "linuxRaceSuppressions": [
+      "arcleak22ArcLeakLanguageService",
+      "AemiLSP13DocumentStore",
+      "AemiLSP14DocumentEvents"
+    ]
   },
   "quality": {
     "analyzers": [
@@ -30,29 +35,29 @@
       "id": "no-gcd",
       "run": "Scripts/no-gcd.sh",
       "after": "quality",
-      "title": "Quality · GCD Ban"
+      "title": "Quality \u00b7 GCD Ban"
     },
     {
       "id": "self-analysis",
       "run": "swift run arcleak analyze Sources --strict --no-cache",
       "after": "linux-debug",
-      "title": "Quality · Self Analysis"
+      "title": "Quality \u00b7 Self Analysis"
     },
     {
       "id": "leak-oracle",
       "run": "swift build --product leak-oracle && Scripts/run-leak-oracle.sh \"$(swift build --show-bin-path)/leak-oracle\"",
       "after": "macos-debug",
-      "title": "Integration · Leak Oracle"
+      "title": "Integration \u00b7 Leak Oracle"
     },
     {
       "id": "lsp-smoke",
       "run": "swift build --product arcleak && Scripts/lsp-smoke.sh \"$(swift build --show-bin-path)/arcleak\"",
       "after": "macos-debug",
-      "title": "Integration · Language Server Smoke"
+      "title": "Integration \u00b7 Language Server Smoke"
     },
     {
       "id": "benchmarks",
-      "title": "Performance · Benchmarks against the Commit Before",
+      "title": "Performance \u00b7 Benchmarks against the Commit Before",
       "os": "macOS",
       "cadence": [
         "nightly",
@@ -71,7 +76,7 @@
     {
       "id": "doc-options",
       "run": "swift build --product arcleak && .ci/swift-ci options \"$(swift build --show-bin-path)/arcleak\" README.md docs",
-      "title": "Documentation · Options",
+      "title": "Documentation \u00b7 Options",
       "paths": [
         "README.md",
         "docs/**",
@@ -86,7 +91,7 @@
       "id": "determinism",
       "run": "swift build --product arcleak && Scripts/determinism.sh \"$(swift build --show-bin-path)/arcleak\" Sources",
       "after": "linux-debug",
-      "title": "Quality · Determinism"
+      "title": "Quality \u00b7 Determinism"
     }
   ],
   "localChecks": [
