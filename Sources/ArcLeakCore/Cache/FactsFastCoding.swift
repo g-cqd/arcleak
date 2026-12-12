@@ -1,7 +1,7 @@
 //  AemiJSON fast-path coding for the facts payload's non-struct leaves.
 //
 //  The `@JSONCodable` macro emits AemiJSON's reflection-free
-//  `ADJSONFast{Decodable,Encodable}` conformance for a struct (see the model
+//  `AemiJSONFast{Decodable,Encodable}` conformance for a struct (see the model
 //  types and `ExtractedFacts`). It only handles structs, so the String-raw-value
 //  enums that appear as frequent struct fields get a small hand-written fast
 //  conformance here so they still decode straight off the tape (the decisive
