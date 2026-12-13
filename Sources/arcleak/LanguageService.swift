@@ -63,13 +63,15 @@ final class ArcLeakLanguageService: LanguageService {
 
     /// The findings of `document`, from the last analysis when it is of this text.
     private func analyze(_ document: TextDocument) -> [Finding] {
-        if let known = findings.withLock({ $0[document.uri] }), known.text == document.bytes {
-            return known.findings
+        findings.withLock { cache in
+            if let known = cache[document.uri], known.text == document.bytes {
+                return known.findings
+            }
+            let path = document.uri.filePath ?? document.uri.rawValue
+            let found = analyzer.analyze(source: document.text, path: path).findings
+            cache[document.uri] = (document.bytes, found)
+            return found
         }
-        let path = document.uri.filePath ?? document.uri.rawValue
-        let found = analyzer.analyze(source: document.text, path: path).findings
-        findings.withLock { $0[document.uri] = (document.bytes, found) }
-        return found
     }
 
     private func diagnostic(for finding: Finding, in document: TextDocument) -> Diagnostic? {
