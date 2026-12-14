@@ -1,13 +1,13 @@
 {
-  "originHash" : "44721321957fe55c3a6ca7bdfd2c47c45f77762c2c4a338ca4ed1b87607b8c7d",
+  "originHash" : "1f3dbe6257e6a7303fd11c25e9db9693bb8be1005b59e987be164ce04ffd163a",
   "pins" : [
     {
       "identity" : "aemi",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Aemi.git",
       "state" : {
-        "revision" : "426f69033f6ca582aa555546da8a8a4bc8d7a002",
-        "version" : "0.1.5"
+        "revision" : "e9da48d3d816d372d44ec8d3e27480f9d29c90c2",
+        "version" : "0.1.8"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiJSON.git",
       "state" : {
-        "revision" : "00ee8a5cb333b90980828c997c2ae979be833d25",
-        "version" : "0.2.5"
+        "revision" : "eaa5f84bbc610addd7c06d1267032c00f32e3674",
+        "version" : "0.2.9"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiLSP.git",
       "state" : {
-        "revision" : "139a00220551a32003d08f9a4bf775aeea0a0dd6",
-        "version" : "0.1.1"
+        "revision" : "9f1d2a017d772e6b88ef76c530aa6b1f69f9911e",
+        "version" : "0.1.2"
       }
     },
     {
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiProtobuf.git",
       "state" : {
-        "revision" : "0babea58d1346d6ca3aa6c7cd5ecd34e08f0b0d5",
-        "version" : "0.1.2"
+        "revision" : "0429f51478888f5f0f46a4ba0c0305881e65d756",
+        "version" : "0.1.3"
       }
     },
     {
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiRegex.git",
       "state" : {
-        "revision" : "37632748ffa8e6d2fcd39e1d3aec3cb10b1d5f24",
-        "version" : "0.1.1"
+        "revision" : "9fd96954b9412c775272af03ffe6ea41c44eb1c9",
+        "version" : "0.1.2"
       }
     },
     {
@@ -51,7 +51,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AnalyzerKit.git",
       "state" : {
-        "revision" : "bdcea02f1e3329f4048cd95b50f9195c62050440"
+        "revision" : "8e316a4e9bd233b5069131063a205a0c1d019df0"
       }
     },
     {
@@ -60,6 +60,15 @@
       "location" : "https://github.com/swiftlang/indexstore-db.git",
       "state" : {
         "revision" : "0390867818c28241af4650eb4ef29af5669335a3"
+      }
+    },
+    {
+      "identity" : "projectkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/g-cqd/ProjectKit.git",
+      "state" : {
+        "revision" : "684036a8413e033c50a4944e0b9d2091c14598e8",
+        "version" : "0.1.0"
       }
     },
     {
