@@ -38,11 +38,11 @@ let package = Package(
             url: "https://github.com/g-cqd/AemiProtobuf.git",
             from: "0.1.3"
         ),
-        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.10"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.12"),
         .package(url: "https://github.com/g-cqd/AemiLSP.git", from: "0.1.2"),
         .package(
             url: "https://github.com/g-cqd/AnalyzerKit.git",
-            revision: "e5c987cdf385325ba09d9798678adbb4e55d3554"
+            revision: "fb80873818ce68574af4c6b75c11f61f7af3e2aa"
         ),
     ],
     targets: [
