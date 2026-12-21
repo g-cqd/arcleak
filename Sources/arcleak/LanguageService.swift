@@ -1,8 +1,8 @@
 import AemiJSON
+import AemiKernel
 import AemiLSP
 import ArcLeakCore
 import ProjectModel
-import Synchronization
 
 /// arcleak as a language server (`arcleak lsp`): each open document is analysed alone (a corpus of one, so two types in it
 /// can still close a cycle), its findings published as diagnostics, and a finding under the cursor offers to accept it with
@@ -11,7 +11,7 @@ import Synchronization
 final class ArcLeakLanguageService: LanguageService {
     private let analyzer = Analyzer()
     /// Each open document's findings, with the text they are of: a client need not number its versions.
-    private let findings = Mutex<[DocumentURI: (text: [UInt8], findings: [Finding])]>([:])
+    private let findings = Lock<[DocumentURI: (text: [UInt8], findings: [Finding])]>([:])
 
     var capabilities: [String: JSONValue] { ["codeActionProvider": true] }
 

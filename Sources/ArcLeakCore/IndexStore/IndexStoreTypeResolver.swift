@@ -2,7 +2,7 @@
     import Foundation
     public import IndexStoreSupport
     import ProjectModel
-    import Synchronization
+    import AemiKernel
     import SwiftParser
 
     /// Index-store-backed ``IndexReading``: resolves types declared *outside* the
@@ -20,7 +20,7 @@
     public final class IndexStoreTypeResolver: IndexReading, @unchecked Sendable {
         private let reader: IndexStoreReader
         private let defines: Set<String>
-        private let memo = Mutex<[String: ExternalTypeFacts?]>([:])
+        private let memo = Lock<[String: ExternalTypeFacts?]>([:])
         /// Source files larger than this are not parsed for external edges.
         private static let sourceByteCap = 10 * 1024 * 1024
 
