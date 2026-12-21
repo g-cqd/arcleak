@@ -38,25 +38,33 @@
   "commands": [
     {
       "id": "self-analysis",
-      "run": "swift run arcleak analyze Sources --strict --no-cache",
       "after": "linux-debug",
-      "title": "Quality \u00b7 Self Analysis"
+      "title": "Quality · Self Analysis",
+      "selfAnalysis": {
+        "product": "arcleak",
+        "arguments": [
+          "analyze",
+          "Sources",
+          "--strict",
+          "--no-cache"
+        ]
+      }
     },
     {
       "id": "leak-oracle",
       "run": "swift build --product leak-oracle && Scripts/run-leak-oracle.sh \"$(swift build --show-bin-path)/leak-oracle\"",
       "after": "macos-debug",
-      "title": "Integration \u00b7 Leak Oracle"
+      "title": "Integration · Leak Oracle"
     },
     {
       "id": "lsp-smoke",
       "run": "swift build --product arcleak && Scripts/lsp-smoke.sh \"$(swift build --show-bin-path)/arcleak\"",
       "after": "macos-debug",
-      "title": "Integration \u00b7 Language Server Smoke"
+      "title": "Integration · Language Server Smoke"
     },
     {
       "id": "benchmarks",
-      "title": "Performance \u00b7 Benchmarks against the Commit Before",
+      "title": "Performance · Benchmarks against the Commit Before",
       "os": "macOS",
       "cadence": [
         "nightly",
@@ -74,8 +82,7 @@
     },
     {
       "id": "doc-options",
-      "run": "swift build --product arcleak && .ci/swift-ci options \"$(swift build --show-bin-path)/arcleak\" README.md docs",
-      "title": "Documentation \u00b7 Options",
+      "title": "Documentation · Options",
       "paths": [
         "README.md",
         "docs/**",
@@ -84,11 +91,18 @@
         "Package.resolved",
         ".ci/action.json"
       ],
-      "os": "linux"
+      "os": "linux",
+      "docOptions": {
+        "product": "arcleak",
+        "paths": [
+          "README.md",
+          "docs"
+        ]
+      }
     },
     {
       "id": "determinism",
-      "title": "Quality \u00b7 Determinism (analyze)",
+      "title": "Quality · Determinism (analyze)",
       "after": "linux-debug",
       "determinism": {
         "executable": "arcleak",
@@ -107,7 +121,7 @@
     },
     {
       "id": "determinism-obligations",
-      "title": "Quality \u00b7 Determinism (obligations)",
+      "title": "Quality · Determinism (obligations)",
       "after": "linux-debug",
       "determinism": {
         "executable": "arcleak",
