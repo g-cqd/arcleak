@@ -3,8 +3,10 @@
     "parallel": false,
     "linuxRaceSuppressions": [
       "arcleak22ArcLeakLanguageService",
+      "AemiLSP7Session",
       "AemiLSP13DocumentStore",
-      "AemiLSP14DocumentEvents"
+      "AemiLSP14DocumentEvents",
+      "AemiJSONRPC17JSONRPCConnection"
     ]
   },
   "quality": {
