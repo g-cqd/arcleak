@@ -14,7 +14,7 @@ carry the same list as a CycloneDX SBOM (`*.sbom.cdx.json`).
 | `aemilsp` | 0.1.5 | `4b08f0e81ca1` | yes | MIT | <https://github.com/g-cqd/AemiLSP.git> |
 | `aemiprotobuf` | 0.1.6 | `7368598fad43` | yes | MIT | <https://github.com/g-cqd/AemiProtobuf.git> |
 | `aemiregex` | 0.1.2 | `9fd96954b941` | no | MIT | <https://github.com/g-cqd/AemiRegex.git> |
-| `analyzerkit` | — | `114dee7636bc` | yes | MIT | <https://github.com/g-cqd/AnalyzerKit.git> |
+| `analyzerkit` | — | `b1d3bdbd3cca` | yes | MIT | <https://github.com/g-cqd/AnalyzerKit.git> |
 | `indexstore-db` | — | `0390867818c2` | yes | Apache-2.0 WITH Swift-exception | <https://github.com/swiftlang/indexstore-db.git> |
 | `projectkit` | 0.1.0 | `684036a8413e` | no | MIT | <https://github.com/g-cqd/ProjectKit.git> |
 | `swift-argument-parser` | 1.8.2 | `6a52f3251125` | yes | Apache-2.0 WITH Swift-exception | <https://github.com/apple/swift-argument-parser.git> |
