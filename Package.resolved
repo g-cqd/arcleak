@@ -1,13 +1,13 @@
 {
-  "originHash" : "4507bc26f0d1112011902e12093a54078dec8413cc4690f8b4e121db3f87b146",
+  "originHash" : "6f9a0dbd5b9387c4c607c9515d3244f56bf8743360c4f8b65a84058e7bbf8aec",
   "pins" : [
     {
       "identity" : "aemi",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Aemi.git",
       "state" : {
-        "revision" : "078c7abd12ea56939f5beaab361bd566a8028307",
-        "version" : "0.1.14"
+        "revision" : "d13e08ff326eb835c709edeca98ae720c365cff3",
+        "version" : "0.1.15"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiJSON.git",
       "state" : {
-        "revision" : "fb0e5e131c8295b8842ffc8e4da4458a407f50b8",
-        "version" : "0.2.12"
+        "revision" : "fe2069fa5e6c9d56f23eca4f78003a2e454938a7",
+        "version" : "0.2.13"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiLSP.git",
       "state" : {
-        "revision" : "4b08f0e81ca141cd9c4cabd4499f42b05df8e7cd",
-        "version" : "0.1.5"
+        "revision" : "7efb29deb03876ddb93e4e6831a42704f09e7723",
+        "version" : "0.1.6"
       }
     },
     {
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiProtobuf.git",
       "state" : {
-        "revision" : "7368598fad43032fa344fb90a3b6701f13e9471e",
-        "version" : "0.1.6"
+        "revision" : "bea8ee62e6eaa6a2fd32dcbca20d5df5a8430efd",
+        "version" : "0.1.7"
       }
     },
     {
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiRegex.git",
       "state" : {
-        "revision" : "9fd96954b9412c775272af03ffe6ea41c44eb1c9",
-        "version" : "0.1.2"
+        "revision" : "0c828f05f6762397c7eeaad755dc48afa33f19f6",
+        "version" : "0.1.4"
       }
     },
     {
@@ -51,7 +51,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AnalyzerKit.git",
       "state" : {
-        "revision" : "7e532766cd8de3760981740e17233233b93ce6f5"
+        "revision" : "aa5d67ef42382012a11cb207cdfa5915488eb371"
       }
     },
     {
