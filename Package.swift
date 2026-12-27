@@ -42,7 +42,7 @@ let package = Package(
         .package(url: "https://github.com/g-cqd/AemiLSP.git", from: "0.1.5"),
         .package(
             url: "https://github.com/g-cqd/AnalyzerKit.git",
-            revision: "b1d3bdbd3cca07d806fd57a6768e751652b1bb77"
+            revision: "7e532766cd8de3760981740e17233233b93ce6f5"
         ),
     ],
     targets: [
